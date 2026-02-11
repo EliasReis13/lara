@@ -1,0 +1,35 @@
+{
+  "name": "MissaoBuscaCozinha",
+  "initial_state": "NavegarCozinha",
+  "machine_outcomes": [
+    "missao_finalizada"
+  ],
+  "states": {
+    "NavegarCozinha": {
+      "expected_returns": ["chegou", "falhou"],
+      "transitions": {
+        "chegou": "VerificarPessoa",
+        "falhou": "VoltarBase"
+      }
+    },
+    "VerificarPessoa": {
+      "expected_returns": ["viu_pessoa", "ninguem"],
+      "transitions": {
+        "viu_pessoa": "DizerOla",
+        "ninguem": "VoltarBase"
+      }
+    },
+    "DizerOla": {
+      "expected_returns": ["concluido"],
+      "transitions": {
+        "concluido": "missao_finalizada"
+      }
+    },
+    "VoltarBase": {
+      "expected_returns": ["concluido"],
+      "transitions": {
+        "concluido": "missao_finalizada"
+      }
+    }
+  }
+}
