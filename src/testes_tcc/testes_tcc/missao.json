@@ -1,0 +1,19 @@
+{
+  "type": "SEQUENCE",
+  "children": [
+    { "type": "ACTION", "name": "NAVEGAR_COZINHA" },
+    {
+      "type": "SELECTOR",
+      "children": [
+        {
+          "type": "SEQUENCE",
+          "children": [
+            { "type": "ACTION", "name": "VERIFICAR_PESSOA" },
+            { "type": "ACTION", "name": "DIZER_OLA" }
+          ]
+        },
+        { "type": "ACTION", "name": "VOLTAR_BASE" }
+      ]
+    }
+  ]
+}
