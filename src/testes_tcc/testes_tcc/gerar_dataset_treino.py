@@ -44,7 +44,7 @@ def main():
         return
         
     client = genai.Client(api_key=CHAVE_API)
-    output_path = "/root/tcc_ws/dataset_robocup_bill.jsonl"
+    output_path = "/root/tcc_ws/src/testes_tcc/dataset_robocup_bill.jsonl"
     data_dir = "/root/tcc_ws/src/testes_tcc/testes_tcc/data"
 
     # 2. Lógica de Retomada (Resume) baseada no seu arquivo de 12KB
