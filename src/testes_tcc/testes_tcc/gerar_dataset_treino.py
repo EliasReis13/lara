@@ -1,6 +1,8 @@
 import os
 import json
 import time
+from dotenv import load_dotenv
+from pathlib import Path
 from google import genai  # Padrão recomendado para 2026
 
 # IMPORTANTE: Estas linhas corrigem o NameError da sua imagem
