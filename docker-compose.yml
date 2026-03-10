@@ -5,7 +5,14 @@ services:
     volumes:
       - ./src:/root/tcc_ws/src
     env_file:           
-    - .env
+      - .env
     stdin_open: true
     tty: true
     network_mode: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
