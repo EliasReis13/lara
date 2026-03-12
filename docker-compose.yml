@@ -4,6 +4,7 @@ services:
     container_name: tcc_bot
     volumes:
       - ./src:/root/tcc_ws/src
+      - ./outputs:/root/tcc_ws/outputs
     env_file:           
       - .env
     stdin_open: true

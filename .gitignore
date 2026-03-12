@@ -3,3 +3,7 @@
 **/log
 **/yasmin
 **/.env
+models/
+*.pt
+*.safetensors
+*.bin
