@@ -54,7 +54,7 @@ def formatting_prompts_func(examples):
     return { "text" : texts, }
 
 # Carregamento do dataset de 21 instruções
-dataset = load_dataset("json", data_files="/root/tcc_ws/src/testes_tcc/dataset_robocup_bill.jsonl", split="train")
+dataset = load_dataset("json", data_files="/root/tcc_ws/src/testes_tcc/data/dataset_lara.jsonl", split="train")
 dataset = dataset.map(formatting_prompts_func, batched = True)
 
 # 3. Configuração do Treinamento Otimizada

@@ -4,7 +4,7 @@ from unsloth import FastLanguageModel
 
 # 1. Configuração do Modelo (Apontando para o seu checkpoint)
 model, tokenizer = FastLanguageModel.from_pretrained(
-    model_name = "/root/tcc_ws/outputs/checkpoint-60", 
+    model_name = "/root/tcc_ws/models/lara_lora_v2", 
     max_seq_length = 2048,
     load_in_4bit = True,
 )
@@ -41,7 +41,7 @@ if __name__ == "__main__":
     parser.add_argument("--prompt", type=str, required=True)
     args = parser.parse_args()
 
-    print("\n🛰️  BILL interpretando comando...")
+    print("\n🛰️  LARA interpretando comando...")
     result = generate_response(args.prompt)
     print("\n--- RESULTADO DO MODELO ---")
     print(result)

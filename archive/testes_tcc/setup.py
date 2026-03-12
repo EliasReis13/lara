@@ -51,6 +51,7 @@ setup(
             'benchmark_robocup = testes_tcc.benchmarking_llm_CommandGenerator:main',
             'gerar_dataset = testes_tcc.gerar_dataset_treino:main',
             'validar_amostra = testes_tcc.validar_amostra:testar_amostra',
+            'interpretation_node = lara_nlp.lara_interpretation_node:main',
         ],
     },
 )

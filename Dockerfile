@@ -18,7 +18,10 @@ RUN pip install --no-cache-dir \
     trl \
     peft \
     accelerate \
-    bitsandbytes
+    bitsandbytes \
+    pandas \
+    matplotlib \
+    seaborn 
 
 # 3. Configura o Workspace do ROS 2
 WORKDIR /root/tcc_ws/src

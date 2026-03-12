@@ -4,7 +4,7 @@ import json
 
 # 1. Carregamento do modelo treinado no checkpoint final
 model, tokenizer = FastLanguageModel.from_pretrained(
-    model_name = "/root/tcc_ws/outputs/checkpoint-60",
+    model_name = "/root/tcc_ws/models/lara_lora_v2",
     max_seq_length = 2048,
     load_in_4bit = True,
 )
