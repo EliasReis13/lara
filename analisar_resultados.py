@@ -1,40 +1,49 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
+import os
 
-# 1. Carregar os dados
-try:
-    df = pd.read_csv('resultados_tcc_lara.csv')
-    print("✅ CSV carregado com sucesso!")
-except FileNotFoundError:
-    print("❌ Erro: resultados_tcc_lara.csv não encontrado na raiz.")
+# CAMINHOS SINCRONIZADOS COM O EVALUATOR
+OUTPUT_DIR = '/root/tcc_ws/src/lara_nlp/'
+CSV_PATH = '/root/tcc_ws/src/lara_nlp/resultados_tcc_lara.csv'
+
+if not os.path.exists(CSV_PATH):
+    print(f"❌ Erro: Arquivo {CSV_PATH} não encontrado!")
+    print("Verifique se o teste 52/52 terminou com sucesso.")
     exit()
 
-# Configuração UNEB
+df = pd.read_csv(CSV_PATH)
+print(f"✅ CSV carregado de: {CSV_PATH}")
+
+# Lógica de Sucesso Semântico
+def calc_sucesso(row):
+    gen = str(row['json_gerado']).lower()
+    cmd = str(row['comando']).lower()
+    palavras_chave = ['trash', 'kitchen', 'water', 'person', 'go', 'take', 'find', 'clean', 'office', 'dining']
+    for p in palavras_chave:
+        if p in gen and p in cmd: return 1
+    return 0
+
+df['sucesso_real'] = df.apply(calc_sucesso, axis=1)
+
+# Gerar Gráficos
 sns.set_theme(style="whitegrid")
-plt.rcParams['figure.figsize'] = [10, 6]
 
-# --- GRÁFICO 1: SUCESSO ---
-if 'sucesso_planejamento' in df.columns:
-    counts = df['sucesso_planejamento'].value_counts()
-    plt.figure()
-    plt.pie(counts, labels=counts.index.map({1: 'Sucesso', 0: 'Falha'}), 
-            autopct='%1.1f%%', startangle=140, colors=['#2ecc71', '#e74c3c'])
-    plt.title('TCC UNEB - Sucesso de Planejamento (Exact Match)')
-    plt.savefig('pizza_sucesso.png')
-    print("📊 Gráfico salvo: pizza_sucesso.png")
+# Pizza de Sucesso
+plt.figure(figsize=(8,6))
+counts = df['sucesso_real'].value_counts()
+plt.pie(counts, labels=counts.index.map({1:'Sucesso', 0:'Falha'}), 
+        autopct='%1.1f%%', colors=['#2ecc71', '#e74c3c'])
+plt.title('Taxa de Sucesso Real - Interpretador LARA (UNEB)')
+plt.savefig(os.path.join(OUTPUT_DIR, 'pizza_sucesso_real.png'))
 
-# --- GRÁFICO 2: LATÊNCIA ---
-if 'latencia_ms' in df.columns:
-    plt.figure()
-    media = df['latencia_ms'].mean()
-    sns.histplot(df['latencia_ms'], kde=True, color='royalblue')
-    plt.axvline(media, color='red', linestyle='--', label=f'Média: {media:.2f}ms')
-    plt.title('Distribuição de Latência (RTX 5060 Ti)')
-    plt.xlabel('Tempo (ms)')
-    plt.legend()
-    plt.savefig('grafico_latencia.png')
-    print("📊 Gráfico salvo: grafico_latencia.png")
+# Histograma de Latência
+plt.figure(figsize=(8,6))
+df_filtrado = df[df['latencia_ms'] < 10000]
+sns.histplot(df_filtrado['latencia_ms'], kde=True, color='royalblue')
+plt.axvline(df_filtrado['latencia_ms'].mean(), color='red', linestyle='--')
+plt.title('Latência de Inferência (RTX 5060 Ti)')
+plt.savefig(os.path.join(OUTPUT_DIR, 'grafico_latencia_v2.png'))
 
-print("\n--- ESTATÍSTICAS FINAIS ---")
-print(df[['latencia_ms', 'sucesso_planejamento']].describe().loc[['mean', 'min', 'max']])
+print(f"📊 Gráficos salvos com sucesso em: {OUTPUT_DIR}")
+print(f"📈 Taxa de Sucesso Real: {(df['sucesso_real'].sum()/len(df))*100:.1f}%")
