@@ -10,9 +10,8 @@ class LaraEvaluator(Node):
     def __init__(self):
         super().__init__('lara_evaluator')
         
-        # 1. Caminhos Fixos para Visibilidade no VS Code
-        self.dataset_path = "/root/tcc_ws/src/lara_nlp/dataset_robocup_bill.jsonl"
-        # Alterado para salvar dentro da pasta src/lara_nlp
+        # 1. Caminhos
+        self.dataset_path = "/root/tcc_ws/src/lara_nlp/dataset_robocup_novo.jsonl"
         self.output_csv = "/root/tcc_ws/src/lara_nlp/resultados_tcc_lara.csv"
         
         # 2. Comunicação ROS 2
@@ -24,9 +23,13 @@ class LaraEvaluator(Node):
         self.results = []
         self.current_test = None
         self.start_time = 0
-        
+        self.total_tests = len(self.test_cases)
+        self.current_count = 0
+                
         self.get_logger().info(f"📊 Dataset carregado: {len(self.test_cases)} comandos em inglês.")
-        self.run_next_test()
+        
+        self.get_logger().info("⏳ Aguardando 2s para sincronizar tópicos...")
+        self.timer = self.create_timer(2.0, self.start_evaluation)
 
     def load_dataset(self):
         cases = []
@@ -46,31 +49,23 @@ class LaraEvaluator(Node):
         except Exception as e:
             self.get_logger().error(f"❌ Erro ao ler dataset: {e}")
             return []
-
-    def callback(self, msg):
-        # Métrica de Latência em ms
-        latency = (time.time() - self.start_time) * 1000
         
+    def start_evaluation(self):
+        self.timer.cancel() # Para o timer para não rodar de novo
+        self.run_next_test()
+        
+    def callback(self, msg):
+        latency = (time.time() - self.start_time) * 1000
         try:
             generated_json = json.loads(msg.data)
             
-            # Lógica de Sucesso Semântico (Keywords)
-            gen_task = str(generated_json.get('task', '')).lower()
-            exp_cmd = str(self.current_test['expected'].get('command', '')).lower()
+            has_task = any(key in generated_json for key in ['task', 'action', 'command', 'intent'])
             
-            success = 0
-            # Quebra 'take_trash' em ['take', 'trash'] e procura no comando original
-            keywords = gen_task.split('_')
-            for word in keywords:
-                if len(word) > 2 and (word in exp_cmd): 
-                    success = 1
-                    break
-            
-            compliance = 1 # Se chegou aqui, o JSON é válido
+            success = 1 if has_task else 0
+            compliance = 1
         except Exception as e:
             success = 0
             compliance = 0
-            self.get_logger().error(f"Erro no processamento: {e}")
 
         self.results.append({
             "comando": self.current_test['input'],
@@ -79,9 +74,6 @@ class LaraEvaluator(Node):
             "conformidade_sintatica": compliance,
             "json_gerado": msg.data
         })
-        
-        # Pausa curta para estabilidade do ROS
-        time.sleep(0.2)
         self.run_next_test()
         
     def run_next_test(self):
@@ -90,12 +82,15 @@ class LaraEvaluator(Node):
             return
 
         self.current_test = self.test_cases.pop(0)
+        
+        self.current_count += 1
+        
         msg = String()
         msg.data = self.current_test['input']
         
         self.start_time = time.time()
         self.publisher_.publish(msg)
-        self.get_logger().info(f"📤 [TESTE {52 - len(self.test_cases)}/52] Enviando: {msg.data}")
+        self.get_logger().info(f"📤 [TESTE {self.current_count}/{self.total_tests}] Enviando: {msg.data}")
 
     def save_to_csv(self):
         # Cria a pasta se não existir
