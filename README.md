@@ -65,6 +65,33 @@ python3 analisar_resultados.py
 
 ---
 
+## 📂 Estrutura de Arquivos
+
+A organização do projeto segue os padrões de desenvolvimento do ROS 2 e as melhores práticas de Ciência de Dados:
+
+### 📁 Raiz do Workspace (`tcc_ws`)
+* **models/**: Armazena os pesos dos modelos de linguagem (ex: `lara_lora_v2`).
+* **outputs/**: Armazenamento de resultados finais e relatórios gerados.
+* **build/, install/, log/**: Pastas geradas automaticamente pelo `colcon`.
+* **Dockerfile & docker-compose.yml**: Configurações para virtualização do ambiente completo via Docker.
+
+### 📁 Pacote Principal (`src/lara_nlp`)
+* **lara_nlp/core/**: Lógica fundamental dos agentes (`agente_bt.py` e `agente_yasmin.py`).
+* **lara_nlp/experiments/**: Scripts de treinamento (`treinar_lara.py`) e benchmarks.
+* **lara_nlp/utils/**: Utilitários e nós ativos do ROS 2 (`lara_interpretation_node.py` e `evaluator_lara.py`).
+
+### 📁 Recursos e Dados (`src/lara_nlp/resource`)
+* **dataset_robocup_novo.jsonl**: Base de 100 comandos inéditos usados na validação.
+* **analisar_resultados.py**: Gera os gráficos de latência e pizza de sucesso.
+* **converter_robocup.py**: Formata os comandos vindos do *CommandGenerator*.
+
+### 📁 Resultados e Interface (`src/lara_nlp/`)
+* **gui_lara.py**: Interface gráfica em **Gradio** para interação em tempo real.
+* **resultados_tcc_lara.csv**: Log detalhado com métricas de cada teste.
+* **yasmin/**: Bibliotecas de suporte ao orquestrador de estados.
+
+---
+
 ## 📊 Performance Validada (Benchmarking)
 
 Os testes realizados em ambiente local (Salvador, 2026) apresentaram os seguintes resultados:
@@ -79,8 +106,32 @@ Os testes realizados em ambiente local (Salvador, 2026) apresentaram os seguinte
 
 ---
 
-## 📂 Estrutura do Repositório
+## Passo a Passo
 
-* `/dataset`: Contém o `dataset_robocup_novo.jsonl` com 100 amostras.
-* `/scripts`: Scripts de conversão e análise de dados.
-* `/lara_nlp`: Código-fonte dos nós ROS 2 (Interpretation, Evaluator e Orchestrator).
+Abra três divisões de terminal no seu ambiente e execute os seguintes comandos em ordem:
+
+### Terminal 1: Nó de Interpretação (Processamento) 
+
+Este nó inicializa o Llama-3 8B e aguarda comandos de voz.
+
+```bash
+source install/setup.bash
+ros2 run lara_nlp interpretation_node
+```
+
+### Terminal 2: Interface Gráfica (Gradio)
+
+Inicia a interface web acessível em ```http://localhost:7860```
+
+```bash
+python3 ~/tcc_ws/src/lara_nlp/gui_lara.py
+```
+
+### Terminal 3: Monitor de Tópicos (Echo)
+
+Permite visualizar o dado exato que está sendo enviado para o orquestrador YASMIN.
+
+```bash
+ros2 topic echo /plano_json
+```
+---
