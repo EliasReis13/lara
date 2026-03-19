@@ -21,7 +21,8 @@ RUN pip install --no-cache-dir \
     bitsandbytes \
     pandas \
     matplotlib \
-    seaborn 
+    seaborn \
+    gradio
 
 # 3. Configura o Workspace do ROS 2
 WORKDIR /root/tcc_ws/src
