@@ -90,7 +90,7 @@ class LaraEvaluator(Node):
         
         self.start_time = time.time()
         self.publisher_.publish(msg)
-        self.get_logger().info(f"📤 [TESTE {self.current_count}/{self.total_tests}] Enviando: {msg.data}")
+        self.get_logger().info(f"[TESTE {self.current_count}/{self.total_tests}] Enviando: {msg.data}")
 
     def save_to_csv(self):
         # Cria a pasta se não existir

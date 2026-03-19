@@ -18,7 +18,7 @@ class LaraInterpretationNode(Node):
         
         # 1. Configurações do Modelo (Caminhos absolutos conforme nossa faxina)
         self.model_name = "/root/tcc_ws/models/lara_lora_v2"
-        self.get_logger().info(f"🛰️ LARA: Carregando cérebro de: {self.model_name}")
+        self.get_logger().info(f"LARA: Carregando cérebro de: {self.model_name}")
 
         # 2. Inicialização do Modelo (Conforme sua metodologia de Fine-tuning)
         self.model, self.tokenizer = FastLanguageModel.from_pretrained(
@@ -38,7 +38,7 @@ class LaraInterpretationNode(Node):
         self.publisher_ = self.create_publisher(String, '/plano_json', 10)
 
     def listener_callback(self, msg):
-        self.get_logger().info(f"📥 Recebido comando: '{msg.data}'")
+        self.get_logger().info(f"Recebido comando: '{msg.data}'")
         
         system_prompt = (
             "Abaixo está uma instrução que descreve uma tarefa robótica. "
@@ -64,7 +64,7 @@ class LaraInterpretationNode(Node):
             out_msg.data = json.dumps(json_data)
             self.publisher_.publish(out_msg)
             
-            self.get_logger().info("🚀 Plano JSON validado e publicado!")
+            self.get_logger().info("Plano JSON validado e publicado!")
             
         except Exception as e:
             self.get_logger().error(f"❌ Falha no Grounding: {e}")
