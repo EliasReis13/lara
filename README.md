@@ -1,5 +1,5 @@
 
-# LARA: Language-to-Action Robotic Architecture
+# LARA (Language-to-Action Robotic Architecture)
 
 Este repositório contém a arquitetura de Processamento de Linguagem Natural (NLP) e orquestração de tarefas robóticas. O sistema utiliza o modelo **LARA** (Llama-3 8B otimizado) integrado ao **ROS 2 Humble** para converter comandos de voz em planos de execução estruturados para robótica de serviço.
 
