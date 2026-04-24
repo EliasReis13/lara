@@ -1,9 +1,10 @@
 #!/bin/bash
 
 # Configurações de caminhos
-RAIZ_TCC="$HOME/tcc_ws/src/lara_nlp"
-DIR_GERADOR="$RAIZ_TCC/CommandGenerator"
-ARQUIVO_TXT="$RAIZ_TCC/comandos_robocup.txt"
+LARA_WORKSPACE="${LARA_WORKSPACE:-$HOME/lara}"
+RAIZ_LARA="$LARA_WORKSPACE/src/lara_nlp"
+DIR_GERADOR="$RAIZ_LARA/CommandGenerator"
+ARQUIVO_TXT="$RAIZ_LARA/comandos_robocup.txt"
 QNT=${1:-50} # Se você não passar um número, ele gera 50 por padrão
 
 echo "🚀 Iniciando geração de $QNT comandos da RoboCup..."

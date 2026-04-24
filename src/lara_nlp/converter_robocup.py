@@ -1,3 +1,7 @@
+"""Modulo converter_robocup.
+
+Este modulo faz parte da implementacao do projeto LARA.
+"""
 import os
 import subprocess
 import json
@@ -12,6 +16,11 @@ JSONL_SAIDA = os.path.join(BASE_DIR, "dataset_robocup_novo.jsonl")
 NUM_COMANDOS = 100
 
 def gerar_comandos():
+    """Executa gerar_comandos.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     print(f"📡 Gerando {NUM_COMANDOS} comandos...")
     print(f"📂 Salvando em: {TXT_SAIDA}")
     
@@ -53,6 +62,11 @@ def gerar_comandos():
     print("✅ Fase de geração concluída.")
 
 def converter_para_jsonl():
+    """Executa converter_para_jsonl.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     print(f"🔄 Convertendo para JSONL em: {JSONL_SAIDA}")
     if not os.path.exists(TXT_SAIDA) or os.path.getsize(TXT_SAIDA) == 0:
         print("❌ Erro: O arquivo .txt está vazio ou não existe!")

@@ -1,3 +1,7 @@
+"""Modulo benchmarking_llm_CommandGenerator.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 import os
 import json
 import google.generativeai as genai
@@ -6,6 +10,11 @@ from .robocupathome_generator.gpsr_commands import CommandGenerator
 from .robocupathome_generator.generator import parse_names, parse_locations, parse_rooms, parse_objects, read_data
 
 def main():
+    """Executa main.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     CHAVE_API = os.environ.get("GEMINI_API_KEY")
     genai.configure(api_key=CHAVE_API)
     modelo = genai.GenerativeModel('gemini-2.5-flash')
@@ -33,6 +42,16 @@ def main():
         print(f"Erro ao carregar gerador: {e}")
 
 def avaliar_prompt(modelo, arquitetura, comando):
+    """Executa avaliar_prompt.
+    
+    Args:
+        modelo: Parametro de entrada.
+        arquitetura: Parametro de entrada.
+        comando: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     acoes = "ir, pegar, encontrar, entregar, falar, responder, cumprimentar, seguir, guiar"
     
     # Criando exemplos de estrutura (Few-Shot)

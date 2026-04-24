@@ -1,9 +1,15 @@
+"""Modulo treinar_lara.
+
+Este modulo faz parte da implementacao do projeto LARA.
+"""
 from unsloth import FastLanguageModel
 import torch
 from datasets import load_dataset
 from trl import SFTTrainer
 from transformers import TrainingArguments
 import time
+import os
+from pathlib import Path
 
 # Limpa o cache da GPU para começar com a memória limpa
 torch.cuda.empty_cache()
@@ -44,6 +50,14 @@ YASMIN: {}
 BT: {}<|end|>"""
 
 def formatting_prompts_func(examples):
+    """Executa formatting_prompts_func.
+    
+    Args:
+        examples: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     instructions = examples["instruction"]
     yasmin = examples["output_yasmin"]
     bt = examples["output_bt"]
@@ -53,8 +67,13 @@ def formatting_prompts_func(examples):
         texts.append(text)
     return { "text" : texts, }
 
-# Carregamento do dataset de 21 instruções
-dataset = load_dataset("json", data_files="/root/tcc_ws/src/testes_tcc/data/dataset_lara.jsonl", split="train")
+# Carregamento do dataset de 21 instrucoes
+workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
+dataset = load_dataset(
+    "json",
+    data_files=str(workspace / "src" / "lara_nlp" / "data" / "dataset_lara.jsonl"),
+    split="train",
+)
 dataset = dataset.map(formatting_prompts_func, batched = True)
 
 # 3. Configuração do Treinamento Otimizada

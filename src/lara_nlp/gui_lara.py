@@ -1,3 +1,7 @@
+"""Modulo gui_lara.
+
+Este modulo faz parte da implementacao do projeto LARA.
+"""
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
@@ -6,6 +10,10 @@ import json
 import threading
 
 class LaraGUI(Node):
+    """Classe LaraGUI.
+    
+    Implementa componentes do fluxo LARA/ROS.
+    """
     def __init__(self):
         super().__init__('lara_gui')
         self.publisher_ = self.create_publisher(String, '/comando_voz', 10)
@@ -14,6 +22,14 @@ class LaraGUI(Node):
         self.last_response = "Aguardando processamento..."
 
     def callback(self, msg):
+        """Executa callback.
+        
+        Args:
+            msg: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         try:
             # Formata o JSON para exibição 
             parsed = json.loads(msg.data)
@@ -22,6 +38,14 @@ class LaraGUI(Node):
             self.last_response = msg.data
 
     def send_to_lara(self, text):
+        """Executa send_to_lara.
+        
+        Args:
+            text: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         if not text.strip():
             return "Por favor, digite um comando."
         
@@ -31,6 +55,11 @@ class LaraGUI(Node):
         return f"Enviado: {text}\n\nProcessando..."
 
 def launch_gradio():
+    """Executa launch_gradio.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     lara_node = LaraGUI()
     
     # Thread para manter o ROS 2 rodando em segundo plano 
@@ -39,6 +68,14 @@ def launch_gradio():
 
     def chat_interface(prompt):
         # 1. Limpa a resposta anterior para não mostrar lixo
+        """Executa chat_interface.
+        
+        Args:
+            prompt: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         lara_node.last_response = "Aguardando processamento..."
         
         # 2. Envia o comando para a LARA

@@ -1,13 +1,23 @@
+"""Modulo gerar_dataset_treino.
+
+Este modulo faz parte da implementacao do projeto LARA.
+"""
 import os
 import json
 import time
+import sys
 from dotenv import load_dotenv
 from pathlib import Path
 from google import genai  # Padrão recomendado para 2026
 
-# IMPORTANTE: Estas linhas corrigem o NameError da sua imagem
-from .robocupathome_generator.gpsr_commands import CommandGenerator
-from .robocupathome_generator.generator import (
+# O CommandGenerator vive em src/lara_nlp/CommandGenerator/src
+workspace_for_import = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
+command_generator_src = workspace_for_import / "src" / "lara_nlp" / "CommandGenerator" / "src"
+if str(command_generator_src) not in sys.path:
+    sys.path.insert(0, str(command_generator_src))
+
+from robocupathome_generator.gpsr_commands import CommandGenerator
+from robocupathome_generator.generator import (
     parse_names, parse_locations, parse_rooms, parse_objects, read_data
 )
 
@@ -40,14 +50,20 @@ def gerar_json_gabarito(client, comando, arquitetura):
 
 def main():
     # 1. Configuração do Cliente e Caminhos
+    """Executa main.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     CHAVE_API = os.environ.get("GEMINI_API_KEY")
     if not CHAVE_API:
         print("Erro: A variável GEMINI_API_KEY não foi encontrada no terminal.")
         return
         
     client = genai.Client(api_key=CHAVE_API)
-    output_path = "/root/tcc_ws/src/testes_tcc/dataset_robocup_bill.jsonl"
-    data_dir = "/root/tcc_ws/src/testes_tcc/testes_tcc/data"
+    workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
+    output_path = str(workspace / "src" / "lara_nlp" / "data" / "dataset_robocup_bill.jsonl")
+    data_dir = str(workspace / "src" / "lara_nlp" / "CommandGenerator" / "data")
 
     # 2. Lógica de Retomada (Resume) baseada no seu arquivo de 12KB
     existentes = 0

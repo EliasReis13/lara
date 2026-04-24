@@ -1,5 +1,8 @@
+"""Modulo setup.
+
+Este modulo faz parte da implementacao do projeto LARA.
+"""
 from setuptools import setup
-import os
 from glob import glob
 
 package_name = 'lara_nlp'
@@ -12,6 +15,7 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        ('share/' + package_name + '/data', glob('data/*.jsonl')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -19,7 +23,6 @@ setup(
     maintainer_email='eliasreis1704@gmail.com',
     description='Nó de Interpretação Semântica LARA (TCC UNEB)',
     license='Apache License 2.0',
-    tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             # 1. O Cérebro (Interpretador LLM)

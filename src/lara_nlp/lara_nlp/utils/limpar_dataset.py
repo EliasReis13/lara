@@ -1,4 +1,8 @@
+"""Utilitario para limpeza textual de dataset JSONL."""
+
 import fileinput
+import os
+from pathlib import Path
 
 # Dicionário de correções (De -> Para)
 correcoes = {
@@ -33,14 +37,19 @@ correcoes = {
     'frutas na cama': 'fruits on the bed'
 }
 
-caminho = "/root/tcc_ws/src/testes_tcc/dataset_robocup_bill.jsonl"
+workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
+caminho = str(workspace / "src" / "lara_nlp" / "data" / "dataset_robocup_bill.jsonl")
 
-print("🧹 Iniciando limpeza profunda do dataset...")
+def limpar_dataset() -> None:
+    """Aplica substituicoes padrao para normalizar o dataset."""
+    print("Iniciando limpeza profunda do dataset...")
+    with fileinput.FileInput(caminho, inplace=True) as file:
+        for line in file:
+            for busca, substituto in correcoes.items():
+                line = line.replace(busca, substituto)
+            print(line, end="")
+    print("Limpeza concluida.")
 
-with fileinput.FileInput(caminho, inplace=True) as file:
-    for line in file:
-        for busca, substituto in correcoes.items():
-            line = line.replace(busca, substituto)
-        print(line, end='')
 
-print("✅ Limpeza concluída! O dataset agora está 100% em inglês e corrigido.")
+if __name__ == "__main__":
+    limpar_dataset()

@@ -1,3 +1,7 @@
+"""Modulo generator.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 import random
 import re
 import warnings
@@ -12,12 +16,28 @@ from .egpsr_commands import EgpsrCommandGenerator
 
 
 def read_data(file_path):
+    """Executa read_data.
+    
+    Args:
+        file_path: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     with open(file_path, "r") as file:
         data = file.read()
     return data
 
 
 def parse_names(data):
+    """Executa parse_names.
+    
+    Args:
+        data: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     parsed_names = re.findall(r"\|\s*([A-Za-z]+)\s*\|", data, re.DOTALL)
     parsed_names = [name.strip() for name in parsed_names]
 
@@ -29,6 +49,14 @@ def parse_names(data):
 
 
 def parse_locations(data):
+    """Executa parse_locations.
+    
+    Args:
+        data: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     parsed_locations = re.findall(
         r"\|\s*([0-9]+)\s*\|\s*([A-Za-z,\s, \(,\)]+)\|", data, re.DOTALL
     )
@@ -57,6 +85,14 @@ def parse_locations(data):
 
 
 def parse_rooms(data):
+    """Executa parse_rooms.
+    
+    Args:
+        data: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     parsed_rooms = re.findall(r"\|\s*(\w+ \w*)\s*\|", data, re.DOTALL)
     parsed_rooms = [rooms.strip() for rooms in parsed_rooms]
 
@@ -68,6 +104,14 @@ def parse_rooms(data):
 
 
 def parse_objects(data):
+    """Executa parse_objects.
+    
+    Args:
+        data: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     parsed_objects = re.findall(r"\|\s*(\w+)\s*\|", data, re.DOTALL)
     parsed_objects = [objects for objects in parsed_objects if objects != "Objectname"]
     parsed_objects = [objects.replace("_", " ") for objects in parsed_objects]
@@ -98,6 +142,14 @@ def parse_objects(data):
 
 
 def dir_path(path):
+    """Executa dir_path.
+    
+    Args:
+        path: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     if os.path.isdir(path):
         return path
     else:
@@ -126,6 +178,20 @@ def generator(
     object_categories_plural,
     object_categories_singular,
 ):
+    """Executa generator.
+    
+    Args:
+        names: Parametro de entrada.
+        location_names: Parametro de entrada.
+        placement_location_names: Parametro de entrada.
+        room_names: Parametro de entrada.
+        object_names: Parametro de entrada.
+        object_categories_plural: Parametro de entrada.
+        object_categories_singular: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     generator = CommandGenerator(
         names,
         location_names,
@@ -262,6 +328,20 @@ def print_config(
     object_categories_plural,
     object_categories_singular,
 ):
+    """Executa print_config.
+    
+    Args:
+        names: Parametro de entrada.
+        location_names: Parametro de entrada.
+        placement_location_names: Parametro de entrada.
+        room_names: Parametro de entrada.
+        object_names: Parametro de entrada.
+        object_categories_plural: Parametro de entrada.
+        object_categories_singular: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     print(f"Names: \n{names}")
     print(f"Locations: \n{location_names}")
     print(f"Locations (p): \n{placement_location_names}")
@@ -273,6 +353,11 @@ def print_config(
 
 
 def main():
+    """Executa main.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     parser = argparse.ArgumentParser(
         prog="athome-generator",
         description="Generate Commands for Robocup@Home",

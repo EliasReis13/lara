@@ -1,3 +1,7 @@
+"""Modulo setup.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 from setuptools import find_packages, setup
 import os
 from glob import glob

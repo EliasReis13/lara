@@ -1,3 +1,7 @@
+"""Modulo yasmin_llm.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 import rclpy
 import time
 from rclpy.node import Node
@@ -6,37 +10,90 @@ from yasmin import State, StateMachine
 # --- PARTE 1: AS CLASSES (Que o LLM provavelmente esqueceu de incluir) ---
 # Copiadas do teste anterior para que o código funcione
 class NavegarCozinha(State):
+    """Classe NavegarCozinha.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(self):
         super().__init__(outcomes=["chegou", "falhou"])
     def execute(self, blackboard):
+        """Executa execute.
+        
+        Args:
+            blackboard: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         print(">> [YASMIN] Navegando para a Cozinha...")
         time.sleep(1) 
         return "chegou"
 
 class VerificarPessoa(State):
+    """Classe VerificarPessoa.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(self):
         super().__init__(outcomes=["viu_pessoa", "ninguem"])
     def execute(self, blackboard):
+        """Executa execute.
+        
+        Args:
+            blackboard: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         print(">> [YASMIN] Escaneando ambiente...")
         time.sleep(1)
         return "viu_pessoa"
 
 class DizerOla(State):
+    """Classe DizerOla.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(self):
         super().__init__(outcomes=["concluido"])
     def execute(self, blackboard):
+        """Executa execute.
+        
+        Args:
+            blackboard: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         print(">> [YASMIN] BILL diz: 'Olá, humano!'")
         return "concluido"
 
 class VoltarBase(State):
+    """Classe VoltarBase.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(self):
         super().__init__(outcomes=["concluido"])
     def execute(self, blackboard):
+        """Executa execute.
+        
+        Args:
+            blackboard: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         print(">> [YASMIN] Voltando para a base...")
         return "concluido"
 
 # --- PARTE 2: A LÓGICA DO LLM (O que o Gemini gerou) ---
 def main():
+    """Executa main.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     rclpy.init()
     node = Node("yasmin_llm")
     

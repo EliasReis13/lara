@@ -1,3 +1,7 @@
+"""Modulo test_copyright.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 # Copyright 2015 Open Source Robotics Foundation, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,5 +25,10 @@ import pytest
 @pytest.mark.copyright
 @pytest.mark.linter
 def test_copyright():
+    """Executa test_copyright.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     rc = main(argv=['.', 'test'])
     assert rc == 0, 'Found errors'

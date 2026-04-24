@@ -1,3 +1,7 @@
+"""Modulo yasmin_json_loader.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 import rclpy
 import json
 import time
@@ -6,33 +10,81 @@ from yasmin import State, StateMachine
 
 # --- 1. As Classes Base do Robô ---
 class NavegarCozinha(State):
+    """Classe NavegarCozinha.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(self):
         super().__init__(outcomes=["chegou", "falhou"])
     def execute(self, blackboard):
+        """Executa execute.
+        
+        Args:
+            blackboard: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         print(">> [YASMIN] Navegando para a Cozinha...")
         time.sleep(1) 
         return "chegou"
 
 class VerificarPessoa(State):
+    """Classe VerificarPessoa.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(self):
         super().__init__(outcomes=["viu_pessoa", "ninguem"])
     def execute(self, blackboard):
+        """Executa execute.
+        
+        Args:
+            blackboard: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         print(">> [YASMIN] Escaneando ambiente...")
         time.sleep(1)
         # SINTONIA: Retornando "ninguem" para testar a rota de falha
         return "ninguem" 
 
 class DizerOla(State):
+    """Classe DizerOla.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(self):
         super().__init__(outcomes=["concluido"])
     def execute(self, blackboard):
+        """Executa execute.
+        
+        Args:
+            blackboard: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         print(">> [YASMIN] BILL diz: 'Olá, humano!'")
         return "concluido"
 
 class VoltarBase(State):
+    """Classe VoltarBase.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(self):
         super().__init__(outcomes=["concluido"])
     def execute(self, blackboard):
+        """Executa execute.
+        
+        Args:
+            blackboard: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         print(">> [YASMIN] Voltando para a base...")
         return "concluido"
 
@@ -46,6 +98,11 @@ MAPA_DE_CLASSES = {
 
 # --- 3. O Interpretador ---
 def main():
+    """Executa main.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     rclpy.init()
     node = Node("yasmin_json_loader")
     
@@ -63,6 +120,15 @@ def main():
         dicionario_estados = dados_json.get("states", {})
         
         def adicionar_estado_na_fsm(nome_estado, info_estado):
+            """Executa adicionar_estado_na_fsm.
+            
+            Args:
+                nome_estado: Parametro de entrada.
+                info_estado: Parametro de entrada.
+            
+            Returns:
+                Retorno da funcao, quando aplicavel.
+            """
             if nome_estado not in MAPA_DE_CLASSES:
                 raise ValueError(f"Ação não reconhecida pelo BILL: {nome_estado}")
             

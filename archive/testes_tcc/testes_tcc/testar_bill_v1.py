@@ -1,3 +1,7 @@
+"""Modulo testar_bill_v1.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 from unsloth import FastLanguageModel
 import torch
 
@@ -19,6 +23,14 @@ Você é o robô BILL da equipe BahiaRT. Converta o comando em JSON para YASMIN 
 
 # 3. Função para perguntar ao BILL
 def perguntar_ao_bill(comando):
+    """Executa perguntar_ao_bill.
+    
+    Args:
+        comando: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     inputs = tokenizer([prompt_template.format(comando)], return_tensors = "pt").to("cuda")
     outputs = model.generate(**inputs, max_new_tokens = 512)
     resposta = tokenizer.batch_decode(outputs)[0]

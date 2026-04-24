@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
+"""Modulo lara_interpretation_node.
+
+Este modulo faz parte da implementacao do projeto LARA.
+"""
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 import json
 import logging
 import warnings
+import os
+from pathlib import Path
 from unsloth import FastLanguageModel
 
 # Silencia os avisos de "FutureWarning" do Transformers/Torch
@@ -13,11 +19,16 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 logging.getLogger("transformers.modeling_attn_mask_utils").setLevel(logging.ERROR)
 
 class LaraInterpretationNode(Node):
+    """Classe LaraInterpretationNode.
+    
+    Implementa componentes do fluxo LARA/ROS.
+    """
     def __init__(self):
         super().__init__('lara_interpretation_node')
         
-        # 1. Configurações do Modelo (Caminhos absolutos conforme nossa faxina)
-        self.model_name = "/root/tcc_ws/models/lara_lora_v2"
+        # 1. Configuracao do modelo (sem path hardcoded de workspace antigo)
+        workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
+        self.model_name = str(workspace / "models" / "lara_lora_v2")
         self.get_logger().info(f"LARA: Carregando cérebro de: {self.model_name}")
 
         # 2. Inicialização do Modelo (Conforme sua metodologia de Fine-tuning)
@@ -38,6 +49,14 @@ class LaraInterpretationNode(Node):
         self.publisher_ = self.create_publisher(String, '/plano_json', 10)
 
     def listener_callback(self, msg):
+        """Executa listener_callback.
+        
+        Args:
+            msg: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         self.get_logger().info(f"Recebido comando: '{msg.data}'")
         
         system_prompt = (
@@ -70,6 +89,14 @@ class LaraInterpretationNode(Node):
             self.get_logger().error(f"❌ Falha no Grounding: {e}")
             
 def main(args=None):
+    """Executa main.
+    
+    Args:
+        args: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     rclpy.init(args=args)
     node = LaraInterpretationNode()
     rclpy.spin(node)

@@ -29,13 +29,13 @@ RUN pip install --no-cache-dir --break-system-packages --ignore-installed \
     gradio
     
 # 3. Configura o Workspace do ROS 2
-WORKDIR /root/tcc_ws/src 
+WORKDIR /root/lara/src
 
 # Clona o YASMIN (Versão do seu grupo BahiaRT)
 RUN git clone https://github.com/uleroboticsgroup/yasmin.git
 
 # 4. Instala dependências do ROS e compila o workspace
-WORKDIR /root/tcc_ws
+WORKDIR /root/lara
 RUN apt-get update && rosdep update && \
     rosdep install --from-paths src --ignore-src -r -y
 

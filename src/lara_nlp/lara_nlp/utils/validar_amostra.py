@@ -1,8 +1,19 @@
+"""Modulo validar_amostra.
+
+Este modulo faz parte da implementacao do projeto LARA.
+"""
 import json
 import os
+from pathlib import Path
 
 def testar_amostra():
-    caminho = "/root/tcc_ws/dataset_robocup_bill.jsonl"
+    """Executa testar_amostra.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
+    workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
+    caminho = str(workspace / "src" / "lara_nlp" / "data" / "dataset_robocup_bill.jsonl")
     
     if not os.path.exists(caminho):
         print("Arquivo não encontrado!")

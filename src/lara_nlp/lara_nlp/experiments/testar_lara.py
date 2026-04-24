@@ -1,10 +1,16 @@
+"""Modulo testar_lara.
+
+Este modulo faz parte da implementacao do projeto LARA.
+"""
 import torch
 import argparse
 from unsloth import FastLanguageModel
+import os
+from pathlib import Path
 
 # 1. Configuração do Modelo (Apontando para o seu checkpoint)
 model, tokenizer = FastLanguageModel.from_pretrained(
-    model_name = "/root/tcc_ws/models/lara_lora_v2", 
+    model_name = str(Path(os.environ.get("LARA_WORKSPACE", "/root/lara")) / "models" / "lara_lora_v2"),
     max_seq_length = 2048,
     load_in_4bit = True,
 )
@@ -22,6 +28,14 @@ Write a response in JSON format containing "output_yasmin" and "output_bt".
 
 def generate_response(instruction):
     # Formata o prompt injetando a instrução
+    """Executa generate_response.
+    
+    Args:
+        instruction: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     full_prompt = prompt_style.format(instruction)
     inputs = tokenizer([full_prompt], return_tensors = "pt").to("cuda")
     

@@ -1,6 +1,13 @@
-import json
+"""Modulo auditar_dataset.
 
-caminho = "/root/tcc_ws/src/testes_tcc/dataset_robocup_bill.jsonl"
+Este modulo faz parte da implementacao do projeto LARA.
+"""
+import json
+import os
+from pathlib import Path
+
+workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
+caminho = str(workspace / "src" / "lara_nlp" / "data" / "dataset_robocup_bill.jsonl")
 linhas_validas = 0
 erros = 0
 

@@ -1,3 +1,7 @@
+"""Modulo egpsr_commands.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 import random
 import re
 import itertools
@@ -9,6 +13,10 @@ import random
 
 
 class TaskCategory(Enum):
+    """Classe TaskCategory.
+    
+    Representa comportamento da implementacao legado.
+    """
     TRASH = 1
     OBJECT = 2
     PERSON = 3
@@ -16,16 +24,32 @@ class TaskCategory(Enum):
 
 @dataclass
 class CommandSetup:
+    """Classe CommandSetup.
+    
+    Representa comportamento da implementacao legado.
+    """
     category: TaskCategory
     task: str
 
 
 class EgpsrCommandGenerator:
 
+    """Classe EgpsrCommandGenerator.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(self, gpsr_generator):
         self.gpsr_generator = gpsr_generator
 
     def generate_setup(self, number: int):
+        """Executa generate_setup.
+        
+        Args:
+            number: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         if number < 2:
             raise Exception("too low")
 
@@ -46,6 +70,14 @@ class EgpsrCommandGenerator:
         return problems
 
     def generate_task(self, category: TaskCategory):
+        """Executa generate_task.
+        
+        Args:
+            category: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         match category:
             case TaskCategory.TRASH:
                 return self._generate_trash_task()
@@ -76,6 +108,15 @@ class EgpsrCommandGenerator:
         return CommandSetup(TaskCategory.OBJECT, task)
 
     def regenerate(self, problems, id):
+        """Executa regenerate.
+        
+        Args:
+            problems: Parametro de entrada.
+            id: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         task: CommandSetup = problems[id]
         problems[id] = self.generate_task(task.category)
         return problems

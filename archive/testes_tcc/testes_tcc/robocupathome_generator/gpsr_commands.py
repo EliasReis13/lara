@@ -1,3 +1,7 @@
+"""Modulo gpsr_commands.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 import random
 import re
 import itertools
@@ -6,6 +10,10 @@ import warnings
 
 class CommandGenerator:
 
+    """Classe CommandGenerator.
+    
+    Representa comportamento da implementacao legado.
+    """
     def __init__(
         self,
         person_names,
@@ -112,6 +120,15 @@ class CommandGenerator:
         color_clothes_list = color_clothes_list + [a + " " + b]
 
     def generate_command_start(self, cmd_category="", difficulty=0):
+        """Executa generate_command_start.
+        
+        Args:
+            cmd_category: Parametro de entrada.
+            difficulty: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         cmd_list = []
         # cmd_list = ["goToLoc", "takeObjFromPlcmt", "findPrsInRoom", "findObjInRoom", "meetPrsAtBeac", "countObjOnPlcmt",
         #             "countPrsInRoom", "tellPrsInfoInLoc", "tellObjPropOnPlcmt", "talkInfoToGestPrsInRoom",
@@ -288,6 +305,16 @@ class CommandGenerator:
         return command_string.replace("{", "").replace("}", "")
 
     def generate_command_followup(self, type, cmd_category="", difficulty=0):
+        """Executa generate_command_followup.
+        
+        Args:
+            type: Parametro de entrada.
+            cmd_category: Parametro de entrada.
+            difficulty: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         if type == "atLoc":
             person_cmd_list = ["findPrs", "meetName"]
             object_cmd_list = ["findObj"]
@@ -361,11 +388,27 @@ class CommandGenerator:
         return command_string
 
     def insert_all_placeholders(self, string):
+        """Executa insert_all_placeholders.
+        
+        Args:
+            string: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         for ph in re.findall(r"(\{\w+\})", string, re.DOTALL):
             string = string.replace(ph, self.insert_placeholders(ph))
         return string
 
     def insert_placeholders(self, ph):
+        """Executa insert_placeholders.
+        
+        Args:
+            ph: Parametro de entrada.
+        
+        Returns:
+            Retorno da funcao, quando aplicavel.
+        """
         ph = ph.replace("{", "").replace("}", "")
         if len(ph.split("_")) > 1:
             ph = random.choice(ph.split("_"))

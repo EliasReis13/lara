@@ -1,3 +1,7 @@
+"""Modulo benchmarking_llm.
+
+Componente legado do projeto LARA para testes e referencia.
+"""
 import os
 import json
 import sys
@@ -23,6 +27,15 @@ COMANDOS = [
 ]
 
 def avaliar_prompt(arquitetura, comando):
+    """Executa avaliar_prompt.
+    
+    Args:
+        arquitetura: Parametro de entrada.
+        comando: Parametro de entrada.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     prompt_base = f"""
     Ações: "NavegarCozinha", "VerificarPessoa", "DizerOla", "VoltarBase".
     Converta o comando abaixo em um JSON para {arquitetura}.
@@ -40,6 +53,11 @@ def avaliar_prompt(arquitetura, comando):
         return "FALHA"
 
 def main():
+    """Executa main.
+    
+    Returns:
+        Retorno da funcao, quando aplicavel.
+    """
     print(f"{'Comando':<50} | {'YASMIN':<15} | {'Behavior Tree':<15}")
     print("-" * 85)
 
