@@ -3,6 +3,7 @@
 **/log
 **/yasmin
 **/.env
+src/lara_nlp/CommandGenerator/
 models/
 *.pt
 *.safetensors

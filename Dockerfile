@@ -34,6 +34,10 @@ WORKDIR /root/lara/src
 # Clona o YASMIN (Versão do seu grupo BahiaRT)
 RUN git clone https://github.com/uleroboticsgroup/yasmin.git
 
+# Clona o CommandGenerator (necessario para os testes)
+RUN mkdir -p /root/lara/src/lara_nlp && \
+    git clone https://github.com/RoboCupAtHomeLatinAmerica/CommandGenerator.git /root/lara/src/lara_nlp/CommandGenerator
+
 # 4. Instala dependências do ROS e compila o workspace
 WORKDIR /root/lara
 RUN apt-get update && rosdep update && \
