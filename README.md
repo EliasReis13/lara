@@ -31,8 +31,8 @@ Dentro do container Docker, compile o pacote para garantir que todas as dependê
 ```bash
 cd ~/tcc_ws
 rm -rf build/ install/ log/  # Limpeza preventiva
-colcon build --packages-select lara_nlp --symlink-install
-source install/setup.bash
+colcon build --packages-select lara_nlp --symlink-
+source /setup.bash
 ```
 
 ### 2. Execução do "Cérebro" (Interpretation Node)
@@ -49,7 +49,7 @@ ros2 run lara_nlp interpretation_node
 Em um segundo terminal, inicie a bateria de testes automatizados (100 comandos RoboCup):
 
 ```bash
-source install/setup.bash
+source /setup.bash
 ros2 run lara_nlp evaluator_node
 ```
 O sistema enviará 100 comandos aleatórios do *CommandGenerator*. Acompanhe o progresso pelo contador `[TESTE X/100]`.
