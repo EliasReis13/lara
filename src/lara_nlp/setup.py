@@ -23,7 +23,7 @@ setup(
     zip_safe=True,
     maintainer='Elias Reis',
     maintainer_email='eliasreis1704@gmail.com',
-    description='Nó de Interpretação Semântica LARA (TCC UNEB)',
+    description='Nó de Interpretação Semântica LARA',
     license='Apache License 2.0',
     entry_points={
         'console_scripts': [

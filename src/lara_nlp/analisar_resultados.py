@@ -1,12 +1,15 @@
 """Carrega CSV do avaliador LARA, calcula sucesso heurístico e salva gráficos.
 
-Lê ``outputs/resultados_tcc_lara.csv`` (ou copia legado de ``src/lara_nlp``),
-adiciona coluna ``sucesso_real``, gera pizza de sucesso e histograma de
-latência em ``outputs/``.
+Lê o CSV de resultados (validação ou TCC), adiciona coluna ``sucesso_real``,
+gera pizza de sucesso e histograma de latência em ``outputs/``, com nomes
+sufixados pelo ficheiro de entrada (ex.: ``pizza_sucesso_real_validacao.png``).
 
 Environment:
     LARA_WORKSPACE: Raiz do workspace (opcional); senão tenta ``/root/lara``
     ou o repositório pai deste arquivo.
+    LARA_ANALISE_CSV: Nome do CSV em ``outputs/`` (ex.: ``resultados_validacao.csv``).
+        Se vazio, usa ``resultados_validacao.csv`` se existir; senão
+        ``resultados_tcc_lara.csv``.
 """
 import os
 import shutil
@@ -45,11 +48,19 @@ def _resolve_csv_path(workspace: Path) -> Path:
         workspace: Raiz do workspace LARA.
 
     Returns:
-        ``Path`` para ``outputs/resultados_tcc_lara.csv`` (possivelmente
-        recém-copiado de ``src/lara_nlp/resultados_tcc_lara.csv``).
+        ``Path`` para o CSV escolhido (validação, TCC ou nome em
+        ``LARA_ANALISE_CSV``).
     """
     output_dir = workspace / "outputs"
-    csv_path = output_dir / "resultados_tcc_lara.csv"
+    env_name = os.environ.get("LARA_ANALISE_CSV", "").strip()
+    if env_name:
+        return output_dir / Path(env_name).name
+
+    validacao = output_dir / "resultados_validacao.csv"
+    tcc = output_dir / "resultados_tcc_lara.csv"
+    if validacao.is_file():
+        return validacao
+    csv_path = tcc
 
     if not csv_path.exists():
         legacy_csv = workspace / "src" / "lara_nlp" / "resultados_tcc_lara.csv"
@@ -61,6 +72,16 @@ def _resolve_csv_path(workspace: Path) -> Path:
             return destino_csv
 
     return csv_path
+
+
+def _figure_tag(csv_path: Path) -> str:
+    """Sufixo estável para nomes de PNG (evita sobrescrever validação vs TCC)."""
+    stem = csv_path.stem
+    if stem == "resultados_tcc_lara":
+        return "tcc"
+    if stem.startswith("resultados_"):
+        return stem[len("resultados_"):] or "run"
+    return stem or "run"
 
 
 def calc_sucesso(row: pd.Series) -> int:
@@ -110,6 +131,7 @@ def main() -> None:
 
     df['sucesso_real'] = df.apply(calc_sucesso, axis=1)
 
+    tag = _figure_tag(csv_path)
     sns.set_theme(style="whitegrid")
 
     plt.figure(figsize=(8, 6))
@@ -119,16 +141,16 @@ def main() -> None:
         labels=counts.index.map({1: 'Sucesso', 0: 'Falha'}),
         autopct='%1.1f%%',
         colors=['#2ecc71', '#e74c3c'])
-    plt.title('Taxa de Sucesso Real - Interpretador LARA (UNEB)')
-    pizza_path = output_dir / "pizza_sucesso_real_Command_Generator.png"
+    plt.title('Taxa de Sucesso Real - Interpretador LARA')
+    pizza_path = output_dir / f"pizza_sucesso_real_{tag}.png"
     plt.savefig(pizza_path)
 
     plt.figure(figsize=(8, 6))
     df_filtrado = df[df['latencia_ms'] < 10000]
     sns.histplot(df_filtrado['latencia_ms'], kde=True, color='royalblue')
     plt.axvline(df_filtrado['latencia_ms'].mean(), color='red', linestyle='--')
-    plt.title('Latência de Inferência (RTX 5060 Ti)')
-    latencia_path = output_dir / "grafico_latencia_Command_Generator.png"
+    plt.title('Latência de Inferência')
+    latencia_path = output_dir / f"grafico_latencia_{tag}.png"
     plt.savefig(latencia_path)
 
     if pizza_path.exists() and latencia_path.exists():
