@@ -1,0 +1,6 @@
+CSV: /root/lara/outputs/resultados_tcc_lara.csv
+Linhas: 100
+Timeouts: 0 (0.0%)
+JSON gerado válido (parse): 100 (100.0%)
+Media sucesso_planejamento: 1.000
+Latencia_ms (sem timeout): p50=2668.82 p95=4992.38 media=2937.15

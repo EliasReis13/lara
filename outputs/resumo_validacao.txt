@@ -1,0 +1,7 @@
+CSV: /root/lara/outputs/resultados_validacao.csv
+Linhas: 30
+Timeouts: 0 (0.0%)
+JSON gerado válido (parse): 30 (100.0%)
+Media sucesso_planejamento: 0.967
+Latencia_ms (sem timeout): p50=1950.18 p95=10755.86 media=3196.17
+match_gabarito: sem linhas com gabarito (esperado vazio)
