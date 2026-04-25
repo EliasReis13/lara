@@ -1,12 +1,16 @@
-"""Leitura e parsing dos Markdown de dados GPSR (RoboCup @Home).
+"""Leitura e parsing de arquivos Markdown da RoboCup @Home (GPSR).
 
-Lógica equivalente à de ``robocupathome_generator.generator`` **sem** importar
-``qrcode``/``PIL`` (só necessários ao CLI interativo e QR codes do gerador
-original). Usado por ``gerar_dataset.py`` para montar o ``CommandGenerator``.
+Este módulo concentra funções utilitárias para extrair listas estruturadas
+(nomes, salas, locais, objetos e categorias) a partir dos arquivos Markdown
+usados no pipeline de geração de dataset.
 
-Note:
-    Mantido alinhado ao upstream em ``CommandGenerator``; ao atualizar o
-    gerador, verifique se as regex precisam ser sincronizadas.
+A implementação replica a lógica de parsing do gerador original, porém sem
+dependências opcionais relacionadas ao CLI interativo e QR code (ex.: `PIL`,
+`qrcode`), mantendo o uso leve para treino e preparação de dados.
+
+Observações:
+    - As regex são sensíveis ao formato das tabelas Markdown esperadas.
+    - Mudanças no formato upstream podem exigir sincronização deste módulo.
 """
 from __future__ import annotations
 
@@ -15,20 +19,38 @@ import warnings
 
 
 def read_data(file_path: str) -> str:
-    """Lê o conteúdo textual de um arquivo de dados.
+    """Lê o conteúdo textual completo de um arquivo.
 
     Args:
-        file_path: Caminho absoluto ou relativo ao arquivo Markdown.
+        file_path: Caminho absoluto ou relativo do arquivo Markdown.
 
     Returns:
-        Conteúdo do arquivo como string.
+        Conteúdo textual bruto do arquivo.
+
+    Raises:
+        FileNotFoundError: Se o arquivo não existir.
+        UnicodeDecodeError: Se o conteúdo não estiver em UTF-8.
     """
     with open(file_path, "r", encoding="utf-8") as file:
         return file.read()
 
 
 def parse_names(data: str) -> list[str]:
-    """Extrai nomes próprios da tabela Markdown ``names.md``."""
+    """Extrai nomes próprios da tabela Markdown de `names.md`.
+
+    A função espera uma tabela com uma coluna de nomes e remove a primeira
+    ocorrência, correspondente ao cabeçalho da tabela.
+
+    Args:
+        data: Conteúdo Markdown completo de `names.md`.
+
+    Returns:
+        Lista de nomes sem o cabeçalho. Retorna lista vazia se não houver
+        correspondências válidas.
+
+    Warns:
+        UserWarning: Quando nenhum nome é encontrado.
+    """
     parsed_names = re.findall(r"\|\s*([A-Za-z]+)\s*\|", data, re.DOTALL)
     parsed_names = [name.strip() for name in parsed_names]
 
@@ -39,7 +61,24 @@ def parse_names(data: str) -> list[str]:
 
 
 def parse_locations(data: str) -> tuple[list[str], list[str]]:
-    """Extrai localizações e subconjunto marcado como placement ``(p)``."""
+    """Extrai localizações e subconjunto marcado como placement `(p)`.
+
+    O formato esperado é uma tabela com índice numérico e nome da localização.
+    Locais marcados com sufixo `(p)` são classificados também como
+    `placement_locations`.
+
+    Args:
+        data: Conteúdo Markdown completo de `locations.md`.
+
+    Returns:
+        Tupla `(locations, placement_locations)`:
+        - `locations`: todas as localizações normalizadas (sem `(p)`).
+        - `placement_locations`: apenas localizações originalmente marcadas
+          com `(p)`, também sem o marcador.
+
+    Warns:
+        UserWarning: Quando nenhuma localização é encontrada.
+    """
     parsed_locations = re.findall(
         r"\|\s*([0-9]+)\s*\|\s*([A-Za-z,\s, \(,\)]+)\|", data, re.DOTALL
     )
@@ -66,7 +105,20 @@ def parse_locations(data: str) -> tuple[list[str], list[str]]:
 
 
 def parse_rooms(data: str) -> list[str]:
-    """Extrai nomes de salas do Markdown de mapas."""
+    """Extrai nomes de salas do arquivo Markdown de mapas.
+
+    A função remove a primeira ocorrência, assumida como cabeçalho da tabela.
+
+    Args:
+        data: Conteúdo Markdown completo de `rooms.md` (ou arquivo equivalente).
+
+    Returns:
+        Lista de salas sem o cabeçalho. Retorna lista vazia se não houver
+        correspondências válidas.
+
+    Warns:
+        UserWarning: Quando nenhuma sala é encontrada.
+    """
     parsed_rooms = re.findall(r"\|\s*(\w+ \w*)\s*\|", data, re.DOTALL)
     parsed_rooms = [rooms.strip() for rooms in parsed_rooms]
 
@@ -77,7 +129,24 @@ def parse_rooms(data: str) -> list[str]:
 
 
 def parse_objects(data: str) -> tuple[list[str], list[str], list[str]]:
-    """Extrai objetos e categorias (singular/plural) do Markdown ``objects.md``."""
+    """Extrai objetos e categorias (plural/singular) de `objects.md`.
+
+    Espera:
+        - tabela com nomes dos objetos;
+        - seções `# Class ...` contendo pares plural/singular.
+
+    Os termos com underscore são normalizados para espaço.
+
+    Args:
+        data: Conteúdo Markdown completo de `objects.md`.
+
+    Returns:
+        Tupla `(objects, categories_plural, categories_singular)`.
+        Retorna três listas vazias se nenhum dado compatível for encontrado.
+
+    Warns:
+        UserWarning: Quando objetos e categorias não são encontrados.
+    """
     parsed_objects = re.findall(r"\|\s*(\w+)\s*\|", data, re.DOTALL)
     parsed_objects = [o for o in parsed_objects if o != "Objectname"]
     parsed_objects = [o.replace("_", " ") for o in parsed_objects]
