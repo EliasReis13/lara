@@ -26,8 +26,10 @@ RUN pip install --no-cache-dir --break-system-packages --ignore-installed \
     pandas \
     matplotlib \
     seaborn \
-    gradio
-    
+    gradio \
+    qrcode \
+    pillow
+
 # 3. Configura o Workspace do ROS 2
 WORKDIR /root/lara/src
 
