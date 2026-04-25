@@ -44,7 +44,7 @@ class YasminOrchestrator(Node):
             ).lower()
             params: Dict[str, Any] = plan.get('parameters', {})
 
-            self.get_logger().info(f'📦 Recebido plano para tarefa: {task}')
+            self.get_logger().info(f'Recebido plano para tarefa: {task}')
 
             if 'navigate' in task or 'go' in task:
                 self.trigger_navigation(params)
@@ -70,7 +70,7 @@ class YasminOrchestrator(Node):
             params: Parâmetros do plano; usa ``location`` (default ``room``).
         """
         location = params.get('location', 'room')
-        self.get_logger().info(f'🚀 [YASMIN] Acionando Nav2 para: {location}')
+        self.get_logger().info(f'[YASMIN] Acionando Nav2 para: {location}')
 
     def trigger_cleaning_routine(self, params: Dict[str, Any]) -> None:
         """Registra rotina de limpeza / lixo.
@@ -79,7 +79,7 @@ class YasminOrchestrator(Node):
             params: Parâmetros do plano; usa ``object`` (default ``trash``).
         """
         obj = params.get('object', 'trash')
-        self.get_logger().info(f'🧹 [YASMIN] Iniciando rotina de limpeza: {obj}')
+        self.get_logger().info(f'[YASMIN] Iniciando rotina de limpeza: {obj}')
 
     def trigger_vision_routine(self, params: Dict[str, Any]) -> None:
         """Registra busca visual por objeto alvo.
@@ -89,7 +89,7 @@ class YasminOrchestrator(Node):
                 (default ``target``).
         """
         obj = params.get('object') or params.get('item', 'target')
-        self.get_logger().info(f'👁️ [YASMIN] Iniciando busca visual por: {obj}')
+        self.get_logger().info(f'[YASMIN] Iniciando busca visual por: {obj}')
 
     def trigger_speech(self, params: Dict[str, Any]) -> None:
         """Registra fala sintetizada / texto a pronunciar.
@@ -99,7 +99,7 @@ class YasminOrchestrator(Node):
                 (default ``Hello``).
         """
         msg = params.get('message') or params.get('text', 'Hello')
-        self.get_logger().info(f'🗣️ [BILL] Falando: "{msg}"')
+        self.get_logger().info(f'[ROBOT] Falando: "{msg}"')
 
 
 def main() -> None:

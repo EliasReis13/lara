@@ -57,7 +57,7 @@ class NavegarCozinha(State):
         Returns:
             Nome do outcome ``chegou``.
         """
-        print(">> [BILL] Navegando para a Cozinha...")
+        print(">> [ROBOT] Navegando para a Cozinha...")
         time.sleep(1)
         return "chegou"
 
@@ -77,7 +77,7 @@ class VerificarPessoa(State):
         Returns:
             Outcome ``ninguem`` neste protótipo.
         """
-        print(">> [BILL] Escaneando ambiente...")
+        print(">> [ROBOT] Escaneando ambiente...")
         time.sleep(1)
         return "ninguem"
 
@@ -97,7 +97,7 @@ class DizerOla(State):
         Returns:
             Outcome ``concluido``.
         """
-        print(">> [BILL] Dizendo: 'Ola!'")
+        print(">> [ROBOT] Dizendo: 'Ola!'")
         return "concluido"
 
 
@@ -116,7 +116,7 @@ class VoltarBase(State):
         Returns:
             Outcome ``concluido``.
         """
-        print(">> [BILL] Voltando para a base...")
+        print(">> [ROBOT] Voltando para a base...")
         return "concluido"
 
 

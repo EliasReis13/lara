@@ -70,17 +70,17 @@ def nav():
 
 def ver(): 
     """Executa verificacao de pessoa no ambiente."""
-    print("   (Sensor: Nenhuma pessoa!)"); 
+    print("(Sensor: Nenhuma pessoa!)"); 
     return "FAILURE" # Forçando falha para testar reatividade
 
 def falar():
     """Executa acao de fala do robo."""
-    print("   BILL: Olá!")
+    print(" [ROBOT]: Olá!")
     return "SUCCESS"
 
 def base():
     """Executa retorno do robo para base."""
-    print("   BILL: Voltando pra base...")
+    print("[ROBOT]: Voltando pra base...")
     return "SUCCESS"
 
 # --- Main ---

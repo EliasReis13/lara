@@ -66,7 +66,7 @@ class DizerOla(State):
         Returns:
             Retorno da funcao, quando aplicavel.
         """
-        print(">> [YASMIN] BILL diz: 'Olá, humano!'")
+        print(">> [YASMIN] ROBOT diz: 'Olá, humano!'")
         return "concluido"
 
 class VoltarBase(State):
@@ -130,7 +130,7 @@ def main():
                 Retorno da funcao, quando aplicavel.
             """
             if nome_estado not in MAPA_DE_CLASSES:
-                raise ValueError(f"Ação não reconhecida pelo BILL: {nome_estado}")
+                raise ValueError(f"Ação não reconhecida pelo ROBOT: {nome_estado}")
             
             instancia = MAPA_DE_CLASSES[nome_estado]()
             transicoes = info_estado.get("transitions", {})

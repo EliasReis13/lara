@@ -38,9 +38,9 @@ def perguntar_ao_bill(comando):
     return resposta.split("<|assistant|>")[-1].replace("<|end|>", "").strip()
 
 # --- TESTE 1: Uma frase que estava no dataset (Deve acertar 100%) ---
-print("\n🤖 Teste 1 (Memória):")
+print("\nTeste 1 (Memória):")
 print(perguntar_ao_bill("tell me the gesture of the person in the kitchen"))
 
 # --- TESTE 2: Uma frase INÉDITA (Onde o overfitting aparece) ---
-print("\n🤖 Teste 2 (Generalização - O desafio do TCC):")
+print("\nTeste 2 (Generalização - O desafio do TCC):")
 print(perguntar_ao_bill("go to the garden and find a soda then bring it to me"))

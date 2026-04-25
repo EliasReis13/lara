@@ -37,7 +37,7 @@ def visualizar() -> None:
     if yas_raw is None:
         print("\n⚠️ Campo output_yasmin ausente.")
         return
-    print("\n🤖 LÓGICA YASMIN (FSM):")
+    print("\nLÓGICA YASMIN (FSM):")
     try:
         print(json.dumps(json.loads(yas_raw), indent=2))
     except (json.JSONDecodeError, TypeError):

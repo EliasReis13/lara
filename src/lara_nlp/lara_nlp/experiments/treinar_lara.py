@@ -114,7 +114,7 @@ trainer = SFTTrainer(
 
 # --- INÍCIO DO REGISTRO DE MÉTRICAS ---
 print("\n" + "="*40)
-print("🚀 Treinando...")
+print(" Treinando...")
 print(f"📍 Usando: {torch.cuda.get_device_name(0)}")
 print("="*40)
 

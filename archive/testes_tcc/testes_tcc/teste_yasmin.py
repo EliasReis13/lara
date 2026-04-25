@@ -65,7 +65,7 @@ class DizerOla(State):
         Returns:
             Retorno da funcao, quando aplicavel.
         """
-        print(">> [YASMIN] BILL diz: 'Olá, humano!'")
+        print(">> [YASMIN] ROBOT diz: 'Olá, humano!'")
         return "concluido"
 
 class VoltarBase(State):

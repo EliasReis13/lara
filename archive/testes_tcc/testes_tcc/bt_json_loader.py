@@ -80,12 +80,12 @@ def acao_ver():
 
 def acao_falar():
     """Executa a acao de fala do robo."""
-    print("   BILL: Olá!")
+    print("[ROBOT]: Olá!")
     return "SUCCESS"
 
 def acao_voltar():
     """Executa o retorno para base."""
-    print("   BILL: Voltando base...")
+    print("[ROBOT]]: Voltando base...")
     return "SUCCESS"
 
 ACTION_MAP = {

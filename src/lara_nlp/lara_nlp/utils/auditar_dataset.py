@@ -48,7 +48,7 @@ def main() -> None:
         print("-" * 40)
 
         if erros == 0 and linhas_validas >= 45:
-            print("🚀 STATUS: PRONTO PARA O TREINAMENTO V2!")
+            print(" STATUS: PRONTO PARA O TREINAMENTO V2!")
         else:
             print("🚧 STATUS: REVISÃO NECESSÁRIA ANTES DO TREINO.")
 

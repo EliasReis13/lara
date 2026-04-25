@@ -30,6 +30,7 @@ setup(
             'interpretation_node = lara_nlp.lara_interpretation_node:main',
             'evaluator_node = lara_nlp.evaluator_lara:main',
             'orchestrator_node = lara_nlp.yasmin_orchestrator_node:main',
+            'yasmin_orchestrator_node = lara_nlp.yasmin_orchestrator_node:main',
         ],
     },
 )
