@@ -24,6 +24,50 @@ Este repositório contém a arquitetura de NLP e orquestração robótica do pro
 - `archive/`: material legado/descontinuado
 - `build/`, `install/`, `log/`: artefatos do `colcon`
 
+## Contexto da competicao (RoboCup GPSR)
+O modulo [`src/lara_nlp/robocup_competition_context.py`](src/lara_nlp/robocup_competition_context.py) converte os arquivos Markdown da arena da RoboCup em um modelo de mundo estruturado para a LLM.
+
+### Para que serve
+- centraliza a leitura/parsing de nomes, comodos, locations e objetos da prova;
+- cria uma estrutura unica (`dict`) com listas e contagens (`counts`);
+- gera texto pronto para `system prompt`, reduzindo entidades invalidas na inferencia.
+
+### Como funciona
+1. Le os arquivos `.md` de `names`, `maps` e `objects`.
+2. Extrai entidades com parsers dedicados (`parse_names`, `parse_rooms`, `parse_locations`, `parse_objects`).
+3. Consolida tudo em `build_competition_context(...)`.
+4. Serializa para texto com `build_llm_world_context_text(...)`.
+
+### Quando usar
+- **Antes de gerar/avaliar comandos GPSR**: para alinhar o dominio da tarefa ao mapa da competicao.
+- **No startup do no de NLP**: para carregar o contexto uma vez e reutilizar durante inferencia.
+- **Na montagem do prompt de sistema**: para restringir a LLM a comodos/locais/objetos validos.
+
+### Diferenca entre `rooms` e `locations`
+- `rooms`: comodos da casa (macro-espacos), como `kitchen`, `living room`.
+- `locations`: locais internos onde a acao ocorre (micro-espacos), como `table`, `sofa`, `sink`.
+- `placement_locations`: subconjunto de `locations` marcado com `(p)` nos markdowns.
+
+### Exemplo de uso
+```python
+from lara_nlp.robocup_competition_context import (
+    build_competition_context,
+    build_llm_world_context_text,
+)
+context = build_competition_context(
+    names_file="src/lara_nlp/CommandGenerator/data/names/names.md",
+    rooms_file="src/lara_nlp/CommandGenerator/data/maps/room_names.md",
+    locations_file="src/lara_nlp/CommandGenerator/data/maps/location_names.md",
+    objects_file="src/lara_nlp/CommandGenerator/data/objects/objects.md",
+)
+world_text = build_llm_world_context_text(context)
+system_prompt = (
+    "You are a RoboCup @Home command interpreter.\n"
+    "Use only entities from the competition world model.\n\n"
+    f"{world_text}"
+)
+```
+
 ## Guia rapido (passo a passo)
 
 ### 1) Executar a implementacao (NLP + avaliador)
