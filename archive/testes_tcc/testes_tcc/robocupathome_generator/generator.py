@@ -1,6 +1,7 @@
-"""Modulo generator.
+"""CLI e utilitários do gerador RoboCup (QRCode, GPSR, E-GPSR).
 
-Componente legado do projeto LARA para testes e referencia.
+Funções de parsing leem Markdown de nomes, mapas e objetos; ``main`` expõe
+menu interativo legado.
 """
 import random
 import re

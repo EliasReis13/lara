@@ -1,6 +1,6 @@
-"""Modulo testar_bill_v1.
+"""Inferência interativa com checkpoint local ``model_v1_overfitted`` (Unsloth).
 
-Componente legado do projeto LARA para testes e referencia.
+Template alinhado ao treino Phi-3.5; pressupõe GPU CUDA.
 """
 from unsloth import FastLanguageModel
 import torch
@@ -23,13 +23,13 @@ Você é o robô BILL da equipe BahiaRT. Converta o comando em JSON para YASMIN 
 
 # 3. Função para perguntar ao BILL
 def perguntar_ao_bill(comando):
-    """Executa perguntar_ao_bill.
-    
+    """Gera tokens a partir do comando e retorna texto decodificado (greedy).
+
     Args:
-        comando: Parametro de entrada.
-    
+        comando: Instrução em português no formato do treino.
+
     Returns:
-        Retorno da funcao, quando aplicavel.
+        Resposta decodificada do modelo (inclui prefixos do template).
     """
     inputs = tokenizer([prompt_template.format(comando)], return_tensors = "pt").to("cuda")
     outputs = model.generate(**inputs, max_new_tokens = 512)

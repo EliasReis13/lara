@@ -1,7 +1,4 @@
-"""Modulo gpsr_commands.
-
-Componente legado do projeto LARA para testes e referencia.
-"""
+"""Geração de comandos GPSR a partir de listas de nomes, salas e objetos."""
 import random
 import re
 import itertools

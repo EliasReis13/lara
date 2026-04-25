@@ -1,6 +1,10 @@
-"""Modulo benchmarking_llm_CommandGenerator.
+"""Benchmark legado: comandos GPSR sintéticos + validação JSON YASMIN/BT.
 
-Componente legado do projeto LARA para testes e referencia.
+Usa ``CommandGenerator`` local e Gemini; caminhos de dados apontam para layout
+Docker histórico (``/root/tcc_ws/...``).
+
+Environment:
+    GEMINI_API_KEY: Cliente Google Generative AI.
 """
 import os
 import json
@@ -10,11 +14,7 @@ from .robocupathome_generator.gpsr_commands import CommandGenerator
 from .robocupathome_generator.generator import parse_names, parse_locations, parse_rooms, parse_objects, read_data
 
 def main():
-    """Executa main.
-    
-    Returns:
-        Retorno da funcao, quando aplicavel.
-    """
+    """Carrega dados do gerador, produz comandos e imprime métricas YASMIN/BT."""
     CHAVE_API = os.environ.get("GEMINI_API_KEY")
     genai.configure(api_key=CHAVE_API)
     modelo = genai.GenerativeModel('gemini-2.5-flash')
@@ -42,15 +42,15 @@ def main():
         print(f"Erro ao carregar gerador: {e}")
 
 def avaliar_prompt(modelo, arquitetura, comando):
-    """Executa avaliar_prompt.
-    
+    """Gera JSON com few-shot por arquitetura e retorna SUCESSO/FALHA após parse.
+
     Args:
-        modelo: Parametro de entrada.
-        arquitetura: Parametro de entrada.
-        comando: Parametro de entrada.
-    
+        modelo: Instância ``GenerativeModel`` configurada.
+        arquitetura: ``YASMIN`` ou Behavior Tree (substring no prompt).
+        comando: Comando GPSR em texto.
+
     Returns:
-        Retorno da funcao, quando aplicavel.
+        ``"SUCESSO"`` ou ``"FALHA"`` conforme ``json.loads`` na resposta limpa.
     """
     acoes = "ir, pegar, encontrar, entregar, falar, responder, cumprimentar, seguir, guiar"
     
@@ -99,7 +99,7 @@ def avaliar_prompt(modelo, arquitetura, comando):
         raw = response.text.replace('```json', '').replace('```', '').strip()
         json.loads(raw)
         return "SUCESSO"
-    except:
+    except Exception:
         return "FALHA"
 
 if __name__ == "__main__":

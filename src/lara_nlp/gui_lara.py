@@ -1,112 +1,117 @@
-"""Modulo gui_lara.
+"""Interface Gradio para enviar comandos à LARA e visualizar o plano JSON.
 
-Este modulo faz parte da implementacao do projeto LARA.
+Inicia ROS 2, cria um nó leve que publica em ``/comando_voz`` e exibe a última
+mensagem recebida em ``/plano_json``. A UI escuta em ``0.0.0.0:7860``.
+
+Requires:
+    Pacotes ROS do workspace e nó de interpretação em execução para respostas
+    úteis.
 """
+import json
+import threading
+import time
+
+import gradio as gr
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
-import gradio as gr
-import json
-import threading
+
 
 class LaraGUI(Node):
-    """Classe LaraGUI.
-    
-    Implementa componentes do fluxo LARA/ROS.
+    """Nó ROS + estado da última resposta para consumo pela UI Gradio.
+
+    Attributes:
+        publisher_: Publicador em ``/comando_voz``.
+        subscription: Inscrição em ``/plano_json``.
+        last_response: Texto ou JSON formatado mostrado no painel.
     """
-    def __init__(self):
+
+    def __init__(self) -> None:
         super().__init__('lara_gui')
         self.publisher_ = self.create_publisher(String, '/comando_voz', 10)
-        self.subscription = self.create_subscription(String, '/plano_json', self.callback, 10)
-        
+        self.subscription = self.create_subscription(
+            String, '/plano_json', self.callback, 10)
+
         self.last_response = "Aguardando processamento..."
 
-    def callback(self, msg):
-        """Executa callback.
-        
+    def callback(self, msg: String) -> None:
+        """Atualiza ``last_response`` com JSON indentado ou texto bruto.
+
         Args:
-            msg: Parametro de entrada.
-        
-        Returns:
-            Retorno da funcao, quando aplicavel.
+            msg: Plano retornado pelo interpretador.
         """
         try:
-            # Formata o JSON para exibição 
             parsed = json.loads(msg.data)
-            self.last_response = json.dumps(parsed, indent=4, ensure_ascii=False)
-        except:
+            self.last_response = json.dumps(
+                parsed, indent=4, ensure_ascii=False)
+        except (json.JSONDecodeError, TypeError, ValueError):
             self.last_response = msg.data
 
-    def send_to_lara(self, text):
-        """Executa send_to_lara.
-        
+    def send_to_lara(self, text: str) -> str:
+        """Publica o comando e retorna mensagem de confirmação para a UI.
+
         Args:
-            text: Parametro de entrada.
-        
+            text: Comando em linguagem natural (não vazio após strip).
+
         Returns:
-            Retorno da funcao, quando aplicavel.
+            Texto de status para o componente Gradio ou aviso se vazio.
         """
         if not text.strip():
             return "Por favor, digite um comando."
-        
+
         msg = String()
         msg.data = text
         self.publisher_.publish(msg)
         return f"Enviado: {text}\n\nProcessando..."
 
-def launch_gradio():
-    """Executa launch_gradio.
-    
-    Returns:
-        Retorno da funcao, quando aplicavel.
-    """
+
+def launch_gradio() -> None:
+    """Sobe o nó ROS em thread daemon e bloqueia em ``gr.Blocks.launch``."""
     lara_node = LaraGUI()
-    
-    # Thread para manter o ROS 2 rodando em segundo plano 
-    thread = threading.Thread(target=rclpy.spin, args=(lara_node,), daemon=True)
+
+    thread = threading.Thread(
+        target=rclpy.spin, args=(lara_node,), daemon=True)
     thread.start()
 
-    def chat_interface(prompt):
-        # 1. Limpa a resposta anterior para não mostrar lixo
-        """Executa chat_interface.
-        
+    def chat_interface(prompt: str) -> str:
+        """Envia ``prompt`` à LARA e faz polling até resposta ou ~10 s.
+
         Args:
-            prompt: Parametro de entrada.
-        
+            prompt: Texto digitado na UI.
+
         Returns:
-            Retorno da funcao, quando aplicavel.
+            Plano JSON formatado ou mensagem de espera / último estado.
         """
         lara_node.last_response = "Aguardando processamento..."
-        
-        # 2. Envia o comando para a LARA
+
         lara_node.send_to_lara(prompt)
-        
-        # 3. Loop de espera (Polling)
-        # Espera até 10 segundos, mas sai assim que receber o JSON
-        import time
-        for _ in range(100): # 100 * 0.1s = 10s timeout
+
+        for _ in range(100):
             if lara_node.last_response != "Aguardando processamento...":
                 break
             time.sleep(0.1)
-            
+
         return lara_node.last_response
-    
-    # Layout da Interface
+
     with gr.Blocks(title="LARA: Language-to-Action Robotic Architecture") as demo:
         gr.Markdown("# LARA: Language-to-Action Robotic Architecture")
         gr.Markdown("Digite um comando para que o robô gere o plano de ação.")
-        
+
         with gr.Row():
             with gr.Column():
-                input_text = gr.Textbox(label="Comando de Voz (Prompt)", placeholder="Ex: Navigate to the kitchen and find a snack")
+                input_text = gr.Textbox(
+                    label="Comando de Voz (Prompt)",
+                    placeholder=(
+                        "Ex: Navigate to the kitchen and find a snack"))
                 btn = gr.Button("Enviar comando", variant="primary")
-            
+
             with gr.Column():
                 output_text = gr.Code(label="Plano JSON Gerado", language="json")
 
         btn.click(fn=chat_interface, inputs=input_text, outputs=output_text)
-        
+
     demo.launch(server_name="0.0.0.0", server_port=7860)
+
 
 if __name__ == "__main__":
     rclpy.init()

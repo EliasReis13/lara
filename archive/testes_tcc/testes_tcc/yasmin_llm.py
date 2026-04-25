@@ -1,6 +1,6 @@
-"""Modulo yasmin_llm.
+"""Integração legada YASMIN + ROS 2 para FSM demonstrativa (estados fixos).
 
-Componente legado do projeto LARA para testes e referencia.
+Entry point ``yasmin_llm`` do pacote ``testes_tcc``.
 """
 import rclpy
 import time

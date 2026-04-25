@@ -1,7 +1,4 @@
-"""Modulo test_pep257.
-
-Componente legado do projeto LARA para testes e referencia.
-"""
+"""Teste de conformidade PEP 257 (docstrings) via ``ament_pep257``."""
 # Copyright 2015 Open Source Robotics Foundation, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,10 +20,6 @@ import pytest
 @pytest.mark.linter
 @pytest.mark.pep257
 def test_pep257():
-    """Executa test_pep257.
-    
-    Returns:
-        Retorno da funcao, quando aplicavel.
-    """
+    """Garante que o linter PEP 257 retorna código zero no pacote."""
     rc = main(argv=['.', 'test'])
     assert rc == 0, 'Found code style errors / warnings'

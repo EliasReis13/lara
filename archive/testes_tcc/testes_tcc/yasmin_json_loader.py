@@ -1,6 +1,6 @@
-"""Modulo yasmin_json_loader.
+"""Constrói e executa uma FSM YASMIN a partir de JSON empacotado no share.
 
-Componente legado do projeto LARA para testes e referencia.
+Estados concretos simulam navegação, verificação de pessoa e retorno à base.
 """
 import rclpy
 import json

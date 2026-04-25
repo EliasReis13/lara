@@ -1,7 +1,4 @@
-"""Modulo egpsr_commands.
-
-Componente legado do projeto LARA para testes e referencia.
-"""
+"""Extensão E-GPSR com categorias de tarefa e montagem de comandos compostos."""
 import random
 import re
 import itertools

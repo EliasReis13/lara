@@ -1,4 +1,12 @@
-"""Gerador legado de exemplos JSONL para RoboCup @Home."""
+"""Gerador legado de exemplos JSONL para RoboCup @Home via API Google Genai.
+
+Acrescenta blocos de linhas JSONL ao dataset ``dataset_robocup_bill.jsonl``,
+com retentativa em caso de cota (HTTP 429).
+
+Environment:
+    GOOGLE_API_KEY: Autenticação do cliente ``genai.Client``.
+    LARA_WORKSPACE: Raiz do workspace (default ``/root/lara``).
+"""
 
 import os
 import re
@@ -14,7 +22,7 @@ Siga o formato JSONL (uma linha por instrução):
 Apenas as 10 linhas puras, sem markdown."""
 
 def gerar() -> None:
-    """Gera novos exemplos e salva no dataset legado."""
+    """Chama a API até obter texto JSONL limpo e anexa ao arquivo de dataset."""
     workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
     output_path = workspace / "src" / "lara_nlp" / "data" / "dataset_robocup_bill.jsonl"
     while True:

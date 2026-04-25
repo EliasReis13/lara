@@ -1,6 +1,6 @@
-"""Modulo setup.
+"""Empacotamento legado do workspace ``testes_tcc`` (ament + setuptools).
 
-Componente legado do projeto LARA para testes e referencia.
+Inclui o subpacote ``robocupathome_generator`` e dados Markdown do GPSR.
 """
 from setuptools import find_packages, setup
 import os
@@ -27,7 +27,7 @@ setup(
         'setuptools', 
         'qrcode', 
         'pillow', 
-        'google-genai'
+        'google-genai',
         'python-dotenv',
         'google-generativeai',
     ],

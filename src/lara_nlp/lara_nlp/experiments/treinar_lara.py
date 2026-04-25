@@ -1,6 +1,16 @@
-"""Modulo treinar_lara.
+"""Treino supervisionado (SFT) do interpretador LARA com Unsloth e TRL.
 
-Este modulo faz parte da implementacao do projeto LARA.
+Carrega ``dataset_lara.jsonl``, monta exemplos com template Phi-3.5 e executa
+``SFTTrainer`` com LoRA 4-bit. Executa efeitos colaterais ao importar
+(limpeza de CUDA, carga do modelo e treino); use como script pontual, não
+como biblioteca importável em produção.
+
+Environment:
+    LARA_WORKSPACE: Raiz do workspace; dataset em
+    ``src/lara_nlp/data/dataset_lara.jsonl``.
+
+Requires:
+    GPU NVIDIA com CUDA; VRAM compatível com ``load_in_4bit`` e batch 1.
 """
 from unsloth import FastLanguageModel
 import torch
@@ -50,13 +60,14 @@ YASMIN: {}
 BT: {}<|end|>"""
 
 def formatting_prompts_func(examples):
-    """Executa formatting_prompts_func.
-    
+    """Monta o campo ``text`` para o ``SFTTrainer`` a partir de colunas bateladas.
+
     Args:
-        examples: Parametro de entrada.
-    
+        examples: Batch HuggingFace com listas ``instruction``, ``output_yasmin``
+            e ``output_bt`` de mesmo comprimento.
+
     Returns:
-        Retorno da funcao, quando aplicavel.
+        Dicionário com chave ``text`` listando um prompt completo por exemplo.
     """
     instructions = examples["instruction"]
     yasmin = examples["output_yasmin"]

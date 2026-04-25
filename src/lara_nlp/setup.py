@@ -1,9 +1,11 @@
-"""Modulo setup.
+"""Metadados e entry points do pacote ROS 2 ``lara_nlp`` (setuptools/ament).
 
-Este modulo faz parte da implementacao do projeto LARA.
+Define console scripts para interpretação, avaliação e orquestração, e inclui
+``package.xml``, recurso de índice e arquivos ``data/*.jsonl`` no install space.
 """
-from setuptools import setup
 from glob import glob
+
+from setuptools import setup
 
 package_name = 'lara_nlp'
 
@@ -13,7 +15,7 @@ setup(
     packages=[package_name],
     data_files=[
         ('share/ament_index/resource_index/packages',
-            ['resource/' + package_name]),
+         ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name + '/data', glob('data/*.jsonl')),
     ],
@@ -25,13 +27,8 @@ setup(
     license='Apache License 2.0',
     entry_points={
         'console_scripts': [
-            # 1. O Cérebro (Interpretador LLM)
             'interpretation_node = lara_nlp.lara_interpretation_node:main',
-            
-            # 2. O Avaliador (Bateria de 52 testes)
             'evaluator_node = lara_nlp.evaluator_lara:main',
-            
-            # 3. O Orquestrador (Ponte para o YASMIN)
             'orchestrator_node = lara_nlp.yasmin_orchestrator_node:main',
         ],
     },

@@ -1,10 +1,18 @@
-"""Utilitario para limpeza textual de dataset JSONL."""
+"""Normalização textual in-place de um dataset JSONL RoboCup/BILL.
 
+Aplica substituições ortográficas e de idioma definidas em ``correcoes`` sobre
+``dataset_robocup_bill.jsonl`` usando ``fileinput`` em modo inplace.
+
+Environment:
+    LARA_WORKSPACE: Raiz do workspace (default ``/root/lara``).
+
+Warning:
+    Modifica o arquivo de dados diretamente; faça backup antes de executar.
+"""
 import fileinput
 import os
 from pathlib import Path
 
-# Dicionário de correções (De -> Para)
 correcoes = {
     'oficce': 'office',
     'Localizar Cozinha': 'Locate Kitchen',
@@ -34,14 +42,16 @@ correcoes = {
     'numero_frutas_na_cama': 'fruit_count_on_bed',
     'Informar Resultado': 'Report Result',
     'Existem': 'There are',
-    'frutas na cama': 'fruits on the bed'
+    'frutas na cama': 'fruits on the bed',
 }
 
 workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
-caminho = str(workspace / "src" / "lara_nlp" / "data" / "dataset_robocup_bill.jsonl")
+caminho = str(
+    workspace / "src" / "lara_nlp" / "data" / "dataset_robocup_bill.jsonl")
+
 
 def limpar_dataset() -> None:
-    """Aplica substituicoes padrao para normalizar o dataset."""
+    """Aplica ``correcoes`` linha a linha no arquivo ``caminho`` (in-place)."""
     print("Iniciando limpeza profunda do dataset...")
     with fileinput.FileInput(caminho, inplace=True) as file:
         for line in file:

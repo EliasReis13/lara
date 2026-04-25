@@ -1,11 +1,19 @@
-"""Benchmark local para inferencia do modelo LARA."""
+"""Benchmark local de latência/qualidade visual do modelo LARA.
+
+Carrega ``lara_lora_v2`` e executa um conjunto fixo de instruções em inglês,
+imprimindo o JSON reconstruído no stdout.
+"""
 
 import os
 from pathlib import Path
 from unsloth import FastLanguageModel
 
 def run_benchmark() -> None:
-    """Executa benchmark rapido com prompts de validacao manual."""
+    """Carrega o LoRA, percorre ``test_prompts`` e imprime uma saída por comando.
+
+    Cada iteração monta o mesmo template que ``testar_lara`` e faz
+    ``generate`` na GPU.
+    """
     workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
     model_path = workspace / "models" / "lara_lora_v2"
 

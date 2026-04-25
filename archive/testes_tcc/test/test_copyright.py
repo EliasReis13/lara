@@ -1,7 +1,4 @@
-"""Modulo test_copyright.
-
-Componente legado do projeto LARA para testes e referencia.
-"""
+"""Teste de cabeçalhos de copyright via ``ament_copyright`` (marcado skip)."""
 # Copyright 2015 Open Source Robotics Foundation, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -25,10 +22,6 @@ import pytest
 @pytest.mark.copyright
 @pytest.mark.linter
 def test_copyright():
-    """Executa test_copyright.
-    
-    Returns:
-        Retorno da funcao, quando aplicavel.
-    """
+    """Placeholder: validação de copyright desativada até haver headers nos fontes."""
     rc = main(argv=['.', 'test'])
     assert rc == 0, 'Found errors'

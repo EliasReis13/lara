@@ -1,6 +1,6 @@
-"""Modulo teste_yasmin.
+"""Demonstração de máquina de estados YASMIN com ROS 2 (console).
 
-Componente legado do projeto LARA para testes e referencia.
+Entry point ``yasmin_test`` do pacote legado.
 """
 import rclpy
 import time

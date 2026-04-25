@@ -1,6 +1,7 @@
-"""Modulo bt_json_loader.
+"""Carrega JSON de Behavior Tree do share do pacote e executa ticks locais.
 
-Componente legado do projeto LARA para testes e referencia.
+Implementação educacional de Sequence/Selector/Action espelhando o fluxo ROS
+sem ``py_trees``.
 """
 import json
 import time

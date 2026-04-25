@@ -1,28 +1,17 @@
-"""Agente de Behavior Tree orientado por LLM.
+"""Agente de Behavior Tree orientado por LLM (Gemini).
 
-Este modulo demonstra como converter um comando em linguagem natural para
-uma representacao JSON de BT e montar a arvore executavel localmente.
+Demonstra conversão de linguagem natural para JSON de BT e montagem de uma
+árvore executável com ``py_trees``. Requer API Gemini.
+
+Environment:
+    GEMINI_API_KEY: Chave usada na inicialização do cliente Google Generative AI.
 """
-import rclpy
 import json
 import os
+
 import google.generativeai as genai
 import py_trees
-
-
-class AcaoGenerica(py_trees.behaviour.Behaviour):
-    """Nodo de acao generica para compor a BT dinamica."""
-
-    def __init__(self, name: str = "AcaoGenerica"):
-        super().__init__(name=name)
-
-    def update(self):
-        """Executa um tick de sucesso para acao mock.
-
-        Returns:
-            py_trees.common.Status: Resultado do tick.
-        """
-        return py_trees.common.Status.SUCCESS
+import rclpy
 
 CHAVE_API = os.environ.get("GEMINI_API_KEY")
 if not CHAVE_API:
@@ -32,27 +21,48 @@ genai.configure(api_key=CHAVE_API)
 MODELO_LLM = genai.GenerativeModel("gemini-2.5-flash")
 
 
+class AcaoGenerica(py_trees.behaviour.Behaviour):
+    """Nó de ação genérica usada como folha na BT montada a partir do JSON."""
+
+    def __init__(self, name: str = "AcaoGenerica") -> None:
+        super().__init__(name=name)
+
+    def update(self) -> py_trees.common.Status:
+        """Retorna sucesso imediato (comportamento simulado).
+
+        Returns:
+            ``SUCCESS`` em todo tick.
+        """
+        return py_trees.common.Status.SUCCESS
+
+
 def extrair_json_resposta(texto: str) -> dict:
-    """Normaliza resposta do LLM e converte para dicionario.
+    """Remove cercas Markdown e decodifica o JSON retornado pelo modelo.
 
     Args:
-        texto: Texto bruto retornado pelo modelo.
+        texto: Resposta textual bruta do Gemini.
 
     Returns:
-        dict: Conteudo JSON decodificado.
+        Objeto Python correspondente ao JSON.
+
+    Raises:
+        json.JSONDecodeError: Se o texto não for JSON válido após limpeza.
     """
     texto_limpo = texto.replace("```json", "").replace("```", "").strip()
     return json.loads(texto_limpo)
 
 
 def gerar_bt_json(comando_usuario: str) -> dict:
-    """Gera JSON de Behavior Tree a partir de comando natural.
+    """Gera a especificação JSON da Behavior Tree a partir do comando.
 
     Args:
-        comando_usuario: Comando do usuario em linguagem natural.
+        comando_usuario: Comando em linguagem natural.
 
     Returns:
-        dict: Arvore em formato JSON.
+        Dicionário com nós ``Sequence`` / ``Fallback`` / ``Acao``.
+
+    Raises:
+        json.JSONDecodeError: Se a resposta do modelo não for JSON válido.
     """
     print(f"\n[CEREBRO-BT] Analisando: '{comando_usuario}'...")
 
@@ -79,13 +89,17 @@ def gerar_bt_json(comando_usuario: str) -> dict:
 
 
 def montar_arvore_recursiva(dados: dict) -> py_trees.behaviour.Behaviour:
-    """Monta recursivamente a BT executavel a partir do JSON.
+    """Monta recursivamente a BT executável a partir do JSON.
 
     Args:
-        dados: Dicionario representando um nodo da arvore.
+        dados: Dicionário com chave ``tipo`` (``Acao``, ``Sequence`` ou
+            ``Fallback``) e, quando aplicável, ``filhos`` ou ``nome``.
 
     Returns:
-        py_trees.behaviour.Behaviour: Nodo da BT correspondente.
+        Instância de ``py_trees`` correspondente ao subárvore.
+
+    Raises:
+        KeyError: Se faltar ``tipo`` ou estrutura esperada para o tipo dado.
     """
     if dados["tipo"] == "Acao":
         return AcaoGenerica(name=dados["nome"])
@@ -101,7 +115,7 @@ def montar_arvore_recursiva(dados: dict) -> py_trees.behaviour.Behaviour:
 
 
 def main() -> None:
-    """Executa geracao e simulacao local de Behavior Tree."""
+    """Gera uma BT via LLM, faz ticks locais e encerra o contexto ROS."""
     rclpy.init()
     comando = (
         "Va na cozinha e procure alguem. Se achar, diga oi. "

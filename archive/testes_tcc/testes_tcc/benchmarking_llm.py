@@ -1,6 +1,9 @@
-"""Modulo benchmarking_llm.
+"""Benchmark legado: comandos fixos traduzidos para JSON YASMIN e BT via Gemini.
 
-Componente legado do projeto LARA para testes e referencia.
+Imprime tabela de sucesso/falha com base em parse JSON da resposta.
+
+Environment:
+    GEMINI_API_KEY: Configurada antes de ``genai.GenerativeModel``.
 """
 import os
 import json
@@ -27,14 +30,14 @@ COMANDOS = [
 ]
 
 def avaliar_prompt(arquitetura, comando):
-    """Executa avaliar_prompt.
-    
+    """Pede ao modelo JSON para a arquitetura alvo e valida com ``json.loads``.
+
     Args:
-        arquitetura: Parametro de entrada.
-        comando: Parametro de entrada.
-    
+        arquitetura: Rótulo inserido no prompt (ex.: ``YASMIN (FSM)``).
+        comando: Comando em linguagem natural.
+
     Returns:
-        Retorno da funcao, quando aplicavel.
+        ``"SUCESSO"`` se o JSON for válido; ``"FALHA"`` caso contrário.
     """
     prompt_base = f"""
     Ações: "NavegarCozinha", "VerificarPessoa", "DizerOla", "VoltarBase".
@@ -53,11 +56,7 @@ def avaliar_prompt(arquitetura, comando):
         return "FALHA"
 
 def main():
-    """Executa main.
-    
-    Returns:
-        Retorno da funcao, quando aplicavel.
-    """
+    """Executa avaliação para cada entrada em ``COMANDOS`` e imprime a tabela."""
     print(f"{'Comando':<50} | {'YASMIN':<15} | {'Behavior Tree':<15}")
     print("-" * 85)
 

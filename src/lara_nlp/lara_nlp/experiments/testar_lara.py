@@ -1,6 +1,13 @@
-"""Modulo testar_lara.
+"""Inferência única do checkpoint LoRA ``lara_lora_v2`` para depuração de prompts.
 
-Este modulo faz parte da implementacao do projeto LARA.
+Carrega o modelo no import; use ``--prompt`` na linha de comando. Caminho dos
+pesos segue ``LARA_WORKSPACE/models/lara_lora_v2``.
+
+Environment:
+    LARA_WORKSPACE: Raiz do workspace (default ``/root/lara``).
+
+Requires:
+    GPU com ``cuda`` para ``tokenizer``/``generate``.
 """
 import torch
 import argparse
@@ -26,15 +33,15 @@ Write a response in JSON format containing "output_yasmin" and "output_bt".
 ### Response:
 {{"output_yasmin": """
 
-def generate_response(instruction):
-    # Formata o prompt injetando a instrução
-    """Executa generate_response.
-    
+def generate_response(instruction: str) -> str:
+    """Gera continuação do modelo a partir da instrução RoboCup (trecho JSON).
+
     Args:
-        instruction: Parametro de entrada.
-    
+        instruction: Texto após o cabeçalho ``### Instruction:``.
+
     Returns:
-        Retorno da funcao, quando aplicavel.
+        Sufixo gerado após ``### Response:`` (prefixo ``{"output_yasmin": `` já
+        está no template de prompt; o modelo completa o JSON).
     """
     full_prompt = prompt_style.format(instruction)
     inputs = tokenizer([full_prompt], return_tensors = "pt").to("cuda")

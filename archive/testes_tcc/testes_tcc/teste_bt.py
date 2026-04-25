@@ -1,6 +1,6 @@
-"""Modulo teste_bt.
+"""Demonstração mínima de Behavior Tree em Python puro (console).
 
-Componente legado do projeto LARA para testes e referencia.
+Usado como entry point ``bt_test`` no pacote legado ``testes_tcc``.
 """
 import time
 
