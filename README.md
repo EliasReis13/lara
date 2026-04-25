@@ -71,12 +71,23 @@ ros2 run lara_nlp interpretation_node
 
 ### 5) Terminal 2: avaliacao automatizada
 
+Por defeito o avaliador usa ``src/lara_nlp/data/dataset_validacao.jsonl`` e grava
+``outputs/resultados_validacao.csv``. Para a bateria completa com
+``dataset_robocup_novo.jsonl`` e ``resultados_tcc_lara.csv``:
+
+```bash
+export LARA_EVAL_DATASET=dataset_robocup_novo.jsonl
+export LARA_EVAL_OUTPUT_CSV=resultados_tcc_lara.csv
+```
+
 ```bash
 cd /root/lara
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 ros2 run lara_nlp evaluator_node
 ```
+
+Apos alterar ``evaluator_lara.py``, volte a compilar: ``colcon build --packages-select lara_nlp``.
 
 ### 6) Terminal 3: monitoramento de topicos
 
@@ -96,6 +107,47 @@ source install/setup.bash
 python3 src/lara_nlp/gui_lara.py
 ```
 
+## Validacao holdout (`dataset_validacao.jsonl`)
+
+O ficheiro [`src/lara_nlp/data/dataset_validacao.jsonl`](src/lara_nlp/data/dataset_validacao.jsonl) deve conter apenas comandos **fora** do treino em `dataset_robocup_novo.jsonl`. Fluxo recomendado:
+
+1. **Checar ausencia de leakage** (na raiz do repo, host ou container):
+
+   ```bash
+   python3 src/lara_nlp/verificar_validacao_sem_treino.py
+   ```
+
+   Codigo de saida `0` = nenhuma instrucao de validacao aparece no treino.
+
+2. **Recompilar** apos mudar Python do pacote:
+
+   ```bash
+   cd /root/lara
+   source /opt/ros/jazzy/setup.bash
+   colcon build --packages-select lara_nlp
+   source install/setup.bash
+   ```
+
+3. **ROS 2**: terminais da interpretacao + avaliacao (passos 4 e 5 acima). Por defeito o avaliador usa `dataset_validacao.jsonl` e grava `outputs/resultados_validacao.csv`. Variaveis opcionais: `LARA_EVAL_DATASET`, `LARA_EVAL_OUTPUT_CSV`.
+
+4. **Resumo numerico** (sem matplotlib):
+
+   ```bash
+   python3 src/lara_nlp/resumo_avaliacao_csv.py
+   ```
+
+   Gera tambem `outputs/resumo_validacao.txt` (ou `resumo_<tag>.txt` conforme o CSV).
+
+5. **Graficos e heuristica `sucesso_real`**:
+
+   ```bash
+   python3 src/lara_nlp/analisar_resultados.py
+   ```
+
+   Figuras por defeito com sufixo do CSV, por exemplo `pizza_sucesso_real_validacao.png` e `grafico_latencia_validacao.png`.
+
+O CSV inclui `match_gabarito`: `-1` sem gabarito util em `output_yasmin`, `1`/`0` match do token `task`/`command`/`intent` quando o gabarito nao e vazio, `-2` timeout. Com `output_yasmin: "{}"` em todas as linhas, o valor fica `-1` ate anotar JSON de referencia no dataset.
+
 ## Analise de resultados
 
 Apos a execucao do avaliador, os resultados sao gerados em `outputs/`.
@@ -105,7 +157,22 @@ cd /root/lara
 python3 src/lara_nlp/analisar_resultados.py
 ```
 
-Saidas esperadas:
+Se existirem os dois CSVs e quiser analisar o da bateria TCC:
+
+```bash
+export LARA_ANALISE_CSV=resultados_tcc_lara.csv
+python3 src/lara_nlp/analisar_resultados.py
+```
+
+Saidas tipicas (validacao):
+
+- `outputs/resultados_validacao.csv`
+- `outputs/resumo_validacao.txt` (apos `resumo_avaliacao_csv.py`)
+- `outputs/pizza_sucesso_real_validacao.png`
+- `outputs/grafico_latencia_validacao.png`
+
+Bateria completa (`LARA_EVAL_DATASET=dataset_robocup_novo.jsonl`):
+
 - `outputs/resultados_tcc_lara.csv`
-- `outputs/pizza_sucesso_real.png`
-- `outputs/grafico_latencia_v2.png`
+- `outputs/pizza_sucesso_real_tcc.png`
+- `outputs/grafico_latencia_tcc.png`
