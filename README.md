@@ -24,6 +24,100 @@ Este repositório contém a arquitetura de NLP e orquestração robótica do pro
 - `archive/`: material legado/descontinuado
 - `build/`, `install/`, `log/`: artefatos do `colcon`
 
+## Guia rapido (passo a passo)
+
+### 1) Executar a implementacao (NLP + avaliador)
+
+No container, em dois terminais:
+
+```bash
+# Terminal A
+cd /root/lara
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 run lara_nlp interpretation_node
+```
+
+```bash
+# Terminal B
+cd /root/lara
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 run lara_nlp evaluator_node
+```
+
+Por defeito o avaliador usa `src/lara_nlp/data/dataset_validacao.jsonl` e gera `outputs/resultados_validacao.csv`.
+
+### 2) Gerar dataset (comandos + JSONL)
+
+Na raiz do projeto:
+
+```bash
+python3 src/lara_nlp/gerar_dataset.py
+```
+
+Com parametros uteis:
+
+```bash
+python3 src/lara_nlp/gerar_dataset.py -n 30 \
+  --txt comandos_validacao.txt \
+  --jsonl dataset_validacao.jsonl
+```
+
+### 3) Validar se o dataset de validacao nao vazou para o treino
+
+```bash
+python3 src/lara_nlp/verificar_validacao_sem_treino.py
+```
+
+Resultado esperado: codigo `0` e mensagem de que nao ha sobreposicao.
+
+### 4) Validar com dados novos (holdout)
+
+1. Gere um novo JSONL de validacao (`dataset_validacao.jsonl`).
+2. Rode a checagem de leakage (passo 3).
+3. Rode `interpretation_node` + `evaluator_node`.
+
+Se quiser forcar dataset e CSV de saida:
+
+```bash
+export LARA_EVAL_DATASET=dataset_validacao.jsonl
+export LARA_EVAL_OUTPUT_CSV=resultados_validacao.csv
+ros2 run lara_nlp evaluator_node
+```
+
+### 5) Analisar resultados (precisao proxy + latencia)
+
+Resumo numerico:
+
+```bash
+python3 src/lara_nlp/resumo_avaliacao_csv.py
+```
+
+Graficos:
+
+```bash
+python3 src/lara_nlp/analisar_resultados.py
+```
+
+Para analisar explicitamente a bateria completa:
+
+```bash
+export LARA_ANALISE_CSV=resultados_tcc_lara.csv
+python3 src/lara_nlp/resumo_avaliacao_csv.py
+python3 src/lara_nlp/analisar_resultados.py
+```
+
+### 6) Comandos uteis de operacao
+
+```bash
+# recompilar apos alterar codigo Python do pacote
+cd /root/lara
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select lara_nlp
+source install/setup.bash
+```
+
 ## Execucao (Ubuntu 24.04 + ROS 2 Jazzy)
 
 ### 1) Subir o ambiente Docker
