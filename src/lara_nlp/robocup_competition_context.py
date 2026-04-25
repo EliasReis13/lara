@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import warnings
+from pathlib import Path
 
 
 def read_data(file_path: str) -> str:
@@ -174,3 +175,111 @@ def parse_objects(data: str) -> tuple[list[str], list[str], list[str]]:
         "List of objects or object categories is empty. "
         "Check content of object markdown file")
     return [], [], []
+
+
+def build_competition_context(
+    names_file: str,
+    rooms_file: str,
+    locations_file: str,
+    objects_file: str,
+) -> dict[str, object]:
+    """Monta um contexto estruturado da competição para consumo por LLM.
+
+    Esta função lê os arquivos Markdown necessários e consolida as listas
+    extraídas em um único dicionário com metadados de contagem.
+
+    Args:
+        names_file: Caminho para `names.md`.
+        rooms_file: Caminho para o markdown de salas/cômodos.
+        locations_file: Caminho para `locations.md`.
+        objects_file: Caminho para `objects.md`.
+
+    Returns:
+        Dicionário com:
+        - `names`, `rooms`, `locations`, `placement_locations`, `objects`
+        - `categories_plural`, `categories_singular`
+        - `counts` com totais de cada grupo.
+    
+    Observações:
+        - O dicionário retornado é um dicionário com as seguintes chaves:
+            - `source_files`: um dicionário com os caminhos dos arquivos de origem
+            - `names`: uma lista de nomes
+            - `rooms`: uma lista de salas
+            - `locations`: uma lista de localizações (table, sofa, sink, etc.)
+            - `placement_locations`: uma lista de localizações de placement (table (p), sofa (p), sink (p), etc.)
+            - `objects`: uma lista de objetos (apple, banana, etc.)
+            - `categories_plural`: uma lista de categorias plural (fruit, drink, etc.)
+            - `categories_singular`: uma lista de categorias singular (fruit, drink, etc.)
+            - `counts`: um dicionário com os totais de cada grupo
+    """
+    names = parse_names(read_data(names_file))
+    rooms = parse_rooms(read_data(rooms_file))
+    locations, placement_locations = parse_locations(read_data(locations_file))
+    objects, categories_plural, categories_singular = parse_objects(
+        read_data(objects_file)
+    )
+
+    return {
+        "source_files": {
+            "names": str(Path(names_file)),
+            "rooms": str(Path(rooms_file)),
+            "locations": str(Path(locations_file)),
+            "objects": str(Path(objects_file)),
+        },
+        "names": names,
+        "rooms": rooms,
+        "locations": locations,
+        "placement_locations": placement_locations,
+        "objects": objects,
+        "categories_plural": categories_plural,
+        "categories_singular": categories_singular,
+        "counts": {
+            "names": len(names),
+            "rooms": len(rooms),
+            "locations": len(locations),
+            "placement_locations": len(placement_locations),
+            "objects": len(objects),
+            "categories": min(len(categories_plural), len(categories_singular)),
+        },
+    }
+
+
+def build_llm_world_context_text(context: dict[str, object]) -> str:
+    """Gera texto de contexto da arena para prompt de sistema da LLM.
+
+    Args:
+        context: Estrutura retornada por `build_competition_context`.
+
+    Returns:
+        Texto formatado para ser anexado ao prompt da LLM.
+    """
+    counts = context.get("counts", {})
+    rooms = context.get("rooms", [])
+    locations = context.get("locations", [])
+    placement_locations = context.get("placement_locations", [])
+    objects = context.get("objects", [])
+    categories_plural = context.get("categories_plural", [])
+    categories_singular = context.get("categories_singular", [])
+
+    category_pairs = [
+        f"{plural}/{singular}"
+        for plural, singular in zip(categories_plural, categories_singular)
+    ]
+
+    return (
+        "Competition world model (RoboCup @Home GPSR)\n"
+        f"- Rooms ({counts.get('rooms', len(rooms))}): {', '.join(rooms)}\n"
+        f"- Locations ({counts.get('locations', len(locations))}): "
+        f"{', '.join(locations)}\n"
+        f"- Placement locations "
+        f"({counts.get('placement_locations', len(placement_locations))}): "
+        f"{', '.join(placement_locations)}\n"
+        f"- Objects ({counts.get('objects', len(objects))}): "
+        f"{', '.join(objects)}\n"
+        f"- Categories ({counts.get('categories', len(category_pairs))}): "
+        f"{', '.join(category_pairs)}\n"
+        "\n"
+        "Constraints:\n"
+        "- Only use entities listed above when interpreting user commands.\n"
+        "- If a room/location/object is not listed, ask for clarification.\n"
+    )
