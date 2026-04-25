@@ -23,7 +23,7 @@ import json
 import sys
 from pathlib import Path
 
-# Garante imports locais (``robocup_markdown_loader`` ao lado deste script).
+# Garante imports locais (módulos ao lado deste script).
 _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
@@ -55,7 +55,7 @@ def _insert_generator_path() -> None:
 
 def _build_command_generator():
     """Instancia ``CommandGenerator`` com os Markdown em ``CommandGenerator/data``."""
-    import robocup_markdown_loader as md
+    import robocup_competition_context as md
     from robocupathome_generator.gpsr_commands import CommandGenerator
 
     data_dir = DIR_GERADOR / "data"
