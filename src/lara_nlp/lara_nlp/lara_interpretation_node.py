@@ -11,15 +11,19 @@ Environment:
 Requires:
     GPU CUDA para inferência (tokenizer em ``cuda``).
 """
-import rclpy
-from rclpy.node import Node
-from std_msgs.msg import String
 import json
 import logging
-import warnings
 import os
+import warnings
 from pathlib import Path
 from typing import Optional
+
+import rclpy
+from rclpy.node import Node
+
+from std_msgs.msg import String
+
+from lara_nlp.pipeline_trace import emit_trace, new_trace_id, trace_enabled
 
 from unsloth import FastLanguageModel
 
@@ -73,6 +77,7 @@ class LaraInterpretationNode(Node):
             Exceções durante o parsing são apenas logadas.
         """
         self.get_logger().info(f"Recebido comando: '{msg.data}'")
+        trace_id = new_trace_id() if trace_enabled() else None
 
         system_prompt = (
             "Abaixo está uma instrução que descreve uma tarefa robótica. "
@@ -87,6 +92,17 @@ class LaraInterpretationNode(Node):
             **inputs, max_new_tokens=512, use_cache=True)
         raw_response = self.tokenizer.batch_decode(outputs)[0]
 
+        emit_trace(
+            self,
+            "B_LLM",
+            entrada=msg.data,
+            saida=raw_response,
+            ok=True,
+            trace_id=trace_id,
+        )
+
+        json_snippet = ""
+        to_decode = ""
         try:
             start_index = raw_response.find("### Resposta:\n") + len("### Resposta:\n")
             json_snippet = raw_response[start_index:].strip()
@@ -95,15 +111,43 @@ class LaraInterpretationNode(Node):
             brace = json_snippet.find("{")
             if brace < 0:
                 raise ValueError("Nenhum '{' encontrado na resposta do modelo.")
-            json_data, _ = decoder.raw_decode(json_snippet[brace:])
+            to_decode = json_snippet[brace:]
+            json_data, _ = decoder.raw_decode(to_decode)
+
+            emit_trace(
+                self,
+                "C_grounding",
+                entrada=to_decode,
+                saida=json_data,
+                ok=True,
+                trace_id=trace_id,
+            )
 
             out_msg = String()
             out_msg.data = json.dumps(json_data)
             self.publisher_.publish(out_msg)
 
+            emit_trace(
+                self,
+                "D_plano_json",
+                entrada=json.dumps(json_data),
+                saida="published /plano_json",
+                ok=True,
+                trace_id=trace_id,
+            )
+
             self.get_logger().info("Plano JSON validado e publicado!")
 
         except Exception as e:
+            entrada_c = to_decode or json_snippet or raw_response
+            emit_trace(
+                self,
+                "C_grounding",
+                entrada=entrada_c,
+                saida=str(e),
+                ok=False,
+                trace_id=trace_id,
+            )
             self.get_logger().error(f"❌ Falha no Grounding: {e}")
 
 

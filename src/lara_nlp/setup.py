@@ -31,6 +31,7 @@ setup(
             'evaluator_node = lara_nlp.evaluator_lara:main',
             'orchestrator_node = lara_nlp.yasmin_orchestrator_node:main',
             'yasmin_orchestrator_node = lara_nlp.yasmin_orchestrator_node:main',
+            'pipeline_trace_echo = lara_nlp.pipeline_trace_echo:main',
         ],
     },
 )
