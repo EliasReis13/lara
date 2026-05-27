@@ -35,16 +35,16 @@ def main() -> None:
                         linhas_validas += 1
                     else:
                         print(
-                            f"⚠️ Linha {i}: JSON válido, mas faltam chaves obrigatórias.")
+                            f"Linha {i}: JSON válido, mas faltam chaves obrigatórias.")
                         erros += 1
                 except json.JSONDecodeError as e:
-                    print(f"❌ Erro de sintaxe na linha {i}: {e}")
+                    print(f"Erro de sintaxe na linha {i}: {e}")
                     erros += 1
 
         print("-" * 40)
-        print(f"✅ Exemplos íntegros para o treino: {linhas_validas}")
-        print(f"⚠️ Exemplos com problemas: {erros}")
-        print(f"📊 Total de linhas processadas: {total_linhas}")
+        print(f"Exemplos íntegros para o treino: {linhas_validas}")
+        print(f"Exemplos com problemas: {erros}")
+        print(f"Total de linhas processadas: {total_linhas}")
         print("-" * 40)
 
         if erros == 0 and linhas_validas >= 45:
@@ -53,7 +53,7 @@ def main() -> None:
             print("🚧 STATUS: REVISÃO NECESSÁRIA ANTES DO TREINO.")
 
     except FileNotFoundError:
-        print(f"❌ Erro: O arquivo {caminho} não foi encontrado!")
+        print(f"Erro: O arquivo {caminho} não foi encontrado!")
 
 
 if __name__ == "__main__":

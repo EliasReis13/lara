@@ -59,7 +59,7 @@ class LaraInterpretationNode(Node):
             load_in_4bit=True,
         )
         FastLanguageModel.for_inference(self.model)
-        self.get_logger().info("✅ LARA: Cérebro carregado e pronto para inferência!")
+        self.get_logger().info("LARA: Cérebro carregado e pronto para inferência!")
 
         # 3. Comunicação ROS 2 (Conforme Figura 7 da monografia)
         self.subscription = self.create_subscription(
@@ -148,7 +148,7 @@ class LaraInterpretationNode(Node):
                 ok=False,
                 trace_id=trace_id,
             )
-            self.get_logger().error(f"❌ Falha no Grounding: {e}")
+            self.get_logger().error(f"Falha no Grounding: {e}")
 
 
 def main(args: Optional[list] = None) -> None:

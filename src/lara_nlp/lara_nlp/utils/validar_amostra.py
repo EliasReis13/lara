@@ -31,9 +31,9 @@ def testar_amostra() -> None:
         try:
             json.loads(ex['output_yasmin'])
             json.loads(ex['output_bt'])
-            print("  ✅ JSONs de YASMIN e BT: Válidos!")
+            print("  JSONs de YASMIN e BT: Válidos!")
         except (json.JSONDecodeError, KeyError, TypeError) as e:
-            print(f"  ❌ Erro no JSON do exemplo {i + 1}: {e}")
+            print(f"  Erro no JSON do exemplo {i + 1}: {e}")
 
 
 if __name__ == "__main__":

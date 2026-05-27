@@ -120,12 +120,12 @@ def main() -> None:
     csv_path = _resolve_csv_path(workspace)
 
     if not csv_path.exists():
-        print(f"❌ Erro: Arquivo {csv_path} não encontrado!")
+        print(f"Erro: Arquivo {csv_path} não encontrado!")
         print("Verifique se o teste 52/52 terminou com sucesso.")
         sys.exit(1)
 
     df = pd.read_csv(csv_path)
-    print(f"✅ CSV carregado de: {csv_path}")
+    print(f"CSV carregado de: {csv_path}")
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -154,13 +154,13 @@ def main() -> None:
     plt.savefig(latencia_path)
 
     if pizza_path.exists() and latencia_path.exists():
-        print(f"📊 Gráficos salvos com sucesso em: {output_dir.resolve()}")
+        print(f"Gráficos salvos com sucesso em: {output_dir.resolve()}")
     else:
         print(
-            f"⚠️ Atenção: pasta criada em {output_dir.resolve()}, "
+            f"Atenção: pasta criada em {output_dir.resolve()}, "
             "mas um ou mais arquivos não foram gravados.")
     print(
-        f"📈 Taxa de Sucesso Real: "
+        f"Taxa de Sucesso Real: "
         f"{(df['sucesso_real'].sum() / len(df)) * 100:.1f}%")
 
 

@@ -35,7 +35,7 @@ def visualizar() -> None:
     yas_raw = ultimo.get("output_yasmin")
     bt_raw = ultimo.get("output_bt")
     if yas_raw is None:
-        print("\n⚠️ Campo output_yasmin ausente.")
+        print("\nCampo output_yasmin ausente.")
         return
     print("\nLÓGICA YASMIN (FSM):")
     try:
@@ -44,7 +44,7 @@ def visualizar() -> None:
         print(yas_raw)
 
     if bt_raw is None:
-        print("\n⚠️ Campo output_bt ausente.")
+        print("\nCampo output_bt ausente.")
         return
     print("\n🌳 LÓGICA BEHAVIOR TREE:")
     try:

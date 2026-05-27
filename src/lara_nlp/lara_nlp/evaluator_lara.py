@@ -131,7 +131,7 @@ class LaraEvaluator(Node):
         self.watchdog_timer = None
 
         self.get_logger().info(
-            f"📊 Dataset: {self.dataset_path} ({len(self.test_cases)} comandos). "
+            f"Dataset: {self.dataset_path} ({len(self.test_cases)} comandos). "
             f"CSV: {self.output_csv}"
         )
 
@@ -163,7 +163,7 @@ class LaraEvaluator(Node):
                         continue
             return cases
         except OSError as e:
-            self.get_logger().error(f"❌ Erro ao ler dataset: {e}")
+            self.get_logger().error(f"Erro ao ler dataset: {e}")
             return []
 
     def start_evaluation(self) -> None:
@@ -216,7 +216,7 @@ class LaraEvaluator(Node):
             self.watchdog_timer.cancel()
             self.watchdog_timer = None
         self.get_logger().warning(
-            f"⚠️ Timeout no teste {self.current_count}/{self.total_tests}; "
+            f"Timeout no teste {self.current_count}/{self.total_tests}; "
             "seguindo para o próximo.")
         self.results.append({
             "comando": self.current_test['input'],
@@ -261,7 +261,7 @@ class LaraEvaluator(Node):
                 writer.writerows(self.results)
 
         self.get_logger().info(
-            f"✅ Avaliação concluída! Resultados em: {self.output_csv}")
+            f"Avaliação concluída! Resultados em: {self.output_csv}")
         rclpy.shutdown()
 
 
