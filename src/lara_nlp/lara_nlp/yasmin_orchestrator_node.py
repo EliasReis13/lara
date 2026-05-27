@@ -64,7 +64,9 @@ def _build_bt_json(task: str, params: dict) -> dict:
     children: list = []
 
     # Extração de parâmetros (fallback para 'unknown' se a LLM não trouxer)
-    loc = params.get("location", params.get("destination", "unknown"))
+    # loc = params.get("location", params.get("destination", "unknown"))
+    _temp_loc = params.get("location", params.get("destination", "unknown"))
+    loc = "operator" if _temp_loc in ["me", "operator", "user", "myself"] else _temp_loc
     obj = params.get("object", params.get("item", params.get("entity", "unknown")))
     tgt = params.get("target", params.get("target_person", "unknown"))
 
@@ -216,12 +218,10 @@ class YasminOrchestrator(Node):
             )
 
             self.get_logger().info(
-                f'Plano físico publicado (rotina interna: {routine}).'
+                f"Plano físico publicado com sucesso para a intenção: '{f_out['intent']}'"
             )
-            self._dispatch_routine(
-                routine, f_out['parameters'], f_out['intent'])
 
-        except Exception as e:  # noqa: B902
+        except Exception as e:  
             emit_trace(
                 self,
                 'E_J_pipeline',
