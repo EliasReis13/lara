@@ -6,9 +6,6 @@ import time
 from pathlib import Path
 from unsloth import FastLanguageModel
 
-# ==========================================
-# 1. IMPORTAÇÃO DO GERADOR (Padrão do Repositório)
-# ==========================================
 workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
 command_generator_src = workspace / "src" / "lara_nlp" / "CommandGenerator" / "src"
 
@@ -24,9 +21,6 @@ except ImportError as e:
     print(f"[ERRO FATAL] Não foi possível importar o CommandGenerator: {e}")
     sys.exit(1)
 
-# ==========================================
-# 2. CONFIGURAÇÕES E KNOWLEDGE BASE
-# ==========================================
 MODEL_PATH = str(workspace / "models" / "lara_lora_v2")
 QTD_TESTES = 10
 
@@ -44,50 +38,55 @@ objs, cats_p, cats_s = parse_objects(read_data(f"{data_dir}/objects/objects.md")
 # Junta todas as localizações válidas para a validação (Grounding)
 KB_LOCAIS = [loc.lower() for loc in locs + plcmts + rooms]
 
-# ==========================================
-# 3. FUNÇÕES DO PIPELINE
-# ==========================================
+
 def extrair_json_llm(resposta_bruta):
     """Etapa 1: Grounding via JSONDecoder"""
     try:
         start = resposta_bruta.find("{")
         end = resposta_bruta.rfind("}") + 1
         if start != -1 and end != -1:
-            return json.loads(resposta_bruta[start:end]), "✅ OK"
-        return None, "❌ Falha Sintática"
+            return json.loads(resposta_bruta[start:end]), "OK"
+        return None, "Falha Sintática"
     except json.JSONDecodeError:
-        return None, "❌ Falha Decode"
+        return None, "Falha Decode"
 
 def validar_yasmin_kb(plano_json):
     """Etapa 2: Consulta à Knowledge Base Real"""
     loc = plano_json.get("location") or plano_json.get("destination") or plano_json.get("source")
     
     if loc and loc.lower() not in KB_LOCAIS:
-        return f"❌ FALHA: Local '{loc}' não existe na KB", False
+        return f"FALHA: Local '{loc}' não existe na KB", False
         
     intent = plano_json.get("task", plano_json.get("intent", "action"))
     return f"Intenção: {intent} | Validado", True
 
 def gerar_behavior_tree(plano_json, kb_ok):
-    """Etapa 3: Geração da Behavior Tree Executável"""
+    """Etapa 3: Geração da Behavior Tree Executável (Atualizada)"""
     if not kb_ok:
-        return "⏸️ N/A (Abortado na Etapa 2)"
+        return "N/A (Abortado na Etapa 2)"
     
-    task = plano_json.get("task", plano_json.get("intent", ""))
-    loc = plano_json.get("location", plano_json.get("destination", plano_json.get("source", "unknown")))
-    obj = plano_json.get("object", plano_json.get("object_type", "unknown"))
-    tgt = plano_json.get("target", "unknown")
+    # Extração ampla de chaves possíveis vindas do LLM
+    task = str(plano_json.get("task", plano_json.get("intent", plano_json.get("command", "")))).lower()
+    loc = plano_json.get("location", plano_json.get("destination", "unknown"))
+    obj = plano_json.get("object", plano_json.get("item", plano_json.get("entity", "unknown")))
+    tgt = plano_json.get("target", plano_json.get("target_person", "unknown"))
 
+    # Mapeamento Físico
     if "navigate" in task: return f"Sequence [ NAVIGATE({loc}) ]"
     elif "search" in task or "find" in task: return f"Sequence [ NAVIGATE({loc}) -> FIND({tgt}) ]"
-    elif "grasp" in task: return f"Sequence [ NAVIGATE({loc}) -> GRASP({obj}) ]"
+    elif "grasp" in task or "get" in task: return f"Sequence [ NAVIGATE({loc}) -> GRASP({obj}) ]"
     elif "bring" in task: return f"Sequence [ NAVIGATE({loc}) -> GRASP({obj}) -> NAVIGATE(operator) ]"
     elif "follow" in task: return f"Sequence [ NAVIGATE({loc}) -> FIND({tgt}) -> FOLLOW ]"
-    else: return f"Sequence [ GENERIC_ACTION({task}) ]"
+    
+    # Mapeamento Cognitivo (Resolve o problema da "Generic Action")
+    elif "count" in task: 
+        return f"Sequence [ NAVIGATE({loc}) -> VISUAL_COUNT({obj}) -> SPEECH_ANSWER ]"
+    elif "ask" in task or "tell" in task or "query" in plano_json: 
+        return f"Sequence [ COGNITIVE_SPEECH_NODE(answer_query) ]"
+    
+    # Fallback rigoroso
+    else: return f"Sequence [ UNMAPPED_ACTION({task}) ]"
 
-# ==========================================
-# 4. INICIALIZAÇÃO DO MODELO (LARA)
-# ==========================================
 print("\n[INFO] Carregando o modelo LARA via Unsloth...")
 model, tokenizer = FastLanguageModel.from_pretrained(
     model_name = MODEL_PATH, max_seq_length = 2048, dtype = None, load_in_4bit = True,
@@ -95,10 +94,7 @@ model, tokenizer = FastLanguageModel.from_pretrained(
 FastLanguageModel.for_inference(model)
 print("[INFO] Modelo pronto para inferência!\n")
 
-# ==========================================
-# 5. EXECUÇÃO E SALVAMENTO INCREMENTAL
-# ==========================================
-print(f"🚀 Iniciando {QTD_TESTES} testes incrementais...\n")
+print(f"Iniciando {QTD_TESTES} testes incrementais...\n")
 
 # Instancia o seu gerador de comandos oficial
 gerador = CommandGenerator(names, locs, plcmts, rooms, objs, cats_p, cats_s)
@@ -133,7 +129,7 @@ for i in range(1, QTD_TESTES + 1):
         st_e2, kb_ok = validar_yasmin_kb(plano_json)
         bt_str = gerar_behavior_tree(plano_json, kb_ok)
     
-    st_e3 = "✅ OK" if kb_ok else "⚠️ Bloqueado"
+    st_e3 = "OK" if kb_ok else "Bloqueado"
 
     # Backup imediato no CSV
     with open(ARQUIVO_CSV, 'a', newline='', encoding='utf-8') as f:
@@ -141,12 +137,9 @@ for i in range(1, QTD_TESTES + 1):
     
     # Formatação Markdown
     linhas_e1.append(f"| {i:02d} | {comando} | `{json_str}` | {st_e1} |")
-    linhas_e2.append(f"| {i:02d} | `{json_str}` | {st_e2} | {'✅ OK' if kb_ok else '⚠️ BLOQUEADO'} |")
+    linhas_e2.append(f"| {i:02d} | `{json_str}` | {st_e2} | {'OK' if kb_ok else 'BLOQUEADO'} |")
     linhas_e3.append(f"| {i:02d} | {st_e2} | `{bt_str}` | {st_e3} |")
 
-# ==========================================
-# 6. GERAÇÃO DO ARQUIVO MARKDOWN (TCC)
-# ==========================================
 with open(ARQUIVO_MD, 'w', encoding='utf-8') as f:
     f.write("## Teste de Validação Incremental\n\n")
     f.write("### Etapa 1: Validação de Interpretação (LARA JSON)\n")
@@ -162,5 +155,5 @@ with open(ARQUIVO_MD, 'w', encoding='utf-8') as f:
     f.write("\n".join(linhas_e3) + "\n")
 
 print(f"\n[SUCESSO] Teste concluído! Os dados reais foram salvos em:")
-print(f" 📄 {ARQUIVO_MD} (Copie para sua monografia)")
-print(f" 📊 {ARQUIVO_CSV}")
+print(f"{ARQUIVO_MD} (Copie para sua monografia)")
+print(f"{ARQUIVO_CSV}")
