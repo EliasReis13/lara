@@ -28,7 +28,8 @@ RUN pip install --no-cache-dir --break-system-packages --ignore-installed \
     seaborn \
     gradio \
     qrcode \
-    pillow
+    pillow \
+    py_trees
 
 # 3. Configura o Workspace do ROS 2
 WORKDIR /root/lara/src
