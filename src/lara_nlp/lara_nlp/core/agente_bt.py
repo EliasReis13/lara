@@ -6,138 +6,130 @@ Demonstra conversão de linguagem natural para JSON de BT e montagem de uma
 Environment:
     GEMINI_API_KEY: Chave usada na inicialização do cliente Google Generative AI.
 """
-import json
-import os
 
-import google.generativeai as genai
+import json
+import time
+from typing import Any, Dict
+
 import py_trees
 import rclpy
-
-CHAVE_API = os.environ.get("GEMINI_API_KEY")
-if not CHAVE_API:
-    raise ValueError("GEMINI_API_KEY nao encontrada no ambiente.")
-
-genai.configure(api_key=CHAVE_API)
-MODELO_LLM = genai.GenerativeModel("gemini-2.5-flash")
-
-
-class AcaoGenerica(py_trees.behaviour.Behaviour):
-    """Nó de ação genérica usada como folha na BT montada a partir do JSON."""
-
-    def __init__(self, name: str = "AcaoGenerica") -> None:
+from rclpy.node import Node
+from std_msgs.msg import String
+class AcaoFisica(py_trees.behaviour.Behaviour):
+    """Classe base para as ações físicas mapeadas do robô.
+    No futuro, esta classe fará as chamadas aos Action Servers do Nav2, Visão, etc.
+    """
+    def __init__(self, name: str, params: Dict[str, Any]) -> None:
         super().__init__(name=name)
+        self.params = params
 
     def update(self) -> py_trees.common.Status:
-        """Retorna sucesso imediato (comportamento simulado).
-
-        Returns:
-            ``SUCCESS`` em todo tick.
-        """
+        """Simula a execução da ação física e retorna SUCCESS."""
+        # Log visual claro para a equipa do ACSO acompanhar o que o robô está a fazer
+        print(f"[EXECUTING] {self.name} | Parâmetros: {self.params}")
+        
+        # Simulação de latência de hardware (ex: tempo para chegar à cozinha)
+        time.sleep(1.5) 
+        
         return py_trees.common.Status.SUCCESS
 
-
-def extrair_json_resposta(texto: str) -> dict:
-    """Remove cercas Markdown e decodifica o JSON retornado pelo modelo.
-
-    Args:
-        texto: Resposta textual bruta do Gemini.
-
-    Returns:
-        Objeto Python correspondente ao JSON.
-
-    Raises:
-        json.JSONDecodeError: Se o texto não for JSON válido após limpeza.
-    """
-    texto_limpo = texto.replace("```json", "").replace("```", "").strip()
-    return json.loads(texto_limpo)
-
-
-def gerar_bt_json(comando_usuario: str) -> dict:
-    """Gera a especificação JSON da Behavior Tree a partir do comando.
-
-    Args:
-        comando_usuario: Comando em linguagem natural.
-
-    Returns:
-        Dicionário com nós ``Sequence`` / ``Fallback`` / ``Acao``.
-
-    Raises:
-        json.JSONDecodeError: Se a resposta do modelo não for JSON válido.
-    """
-    print(f"\n[CEREBRO-BT] Analisando: '{comando_usuario}'...")
-
-    prompt = f"""
-    Voce e o arquiteto de Behavior Trees do robo BILL.
-    Converta o comando em uma arvore no formato JSON.
-
-    Acoes disponiveis: "NavegarCozinha", "VerificarPessoa", "DizerOla", "VoltarBase".
-    Tipos de nos: "Sequence" (roda todos), "Fallback" (roda ate um dar certo).
-
-    Comando: "{comando_usuario}"
-
-    Retorne APENAS o JSON puro:
-    {{
-      "tipo": "Sequence/Fallback",
-      "filhos": [
-        {{"tipo": "Acao", "nome": "NomeDaAcao"}},
-        {{"tipo": "Sequence", "filhos": [...]}}
-      ]
-    }}
-    """
-    resposta = MODELO_LLM.generate_content(prompt)
-    return extrair_json_resposta(resposta.text)
-
-
 def montar_arvore_recursiva(dados: dict) -> py_trees.behaviour.Behaviour:
-    """Monta recursivamente a BT executável a partir do JSON.
+    """Monta recursivamente a BT executável a partir do JSON do orquestrador."""
+    tipo = dados.get("type", "")
 
-    Args:
-        dados: Dicionário com chave ``tipo`` (``Acao``, ``Sequence`` ou
-            ``Fallback``) e, quando aplicável, ``filhos`` ou ``nome``.
+    # Se for um nó de Ação (Folha / Músculo)
+    if tipo == "ACTION":
+        nome_acao = dados.get("name", "UnknownAction")
+        params = dados.get("params", {})
+        return AcaoFisica(name=nome_acao, params=params)
 
-    Returns:
-        Instância de ``py_trees`` correspondente ao subárvore.
+    # Se for um nó Compositor (Sequência lógica de passos)
+    if tipo == "SEQUENCE":
+        seq = py_trees.composites.Sequence(name="Sequence", memory=True)
+        for filho in dados.get("children", []):
+            seq.add_child(montar_arvore_recursiva(filho))
+        return seq
 
-    Raises:
-        KeyError: Se faltar ``tipo`` ou estrutura esperada para o tipo dado.
-    """
-    if dados["tipo"] == "Acao":
-        return AcaoGenerica(name=dados["nome"])
+    # Fallback de segurança se o tipo não for reconhecido
+    return py_trees.behaviours.Success(name="Empty/Unknown")
 
-    no = (
-        py_trees.composites.Sequence(name="Seq")
-        if dados["tipo"] == "Sequence"
-        else py_trees.composites.Selector(name="Sel")
-    )
-    for filho in dados["filhos"]:
-        no.add_child(montar_arvore_recursiva(filho))
-    return no
+class BehaviorTreeExecutorNode(Node):
+    """Nó que escuta o barramento ROS e converte os planos em movimento."""
 
+    def __init__(self) -> None:
+        super().__init__('behavior_tree_executor')
+        self.subscription = self.create_subscription(
+            String, 
+            '/plano_execucao_fisica', 
+            self.plano_callback, 
+            10
+        )
+        self.get_logger().info('Motor de Behavior Trees pronto! Aguardando missões físicas...')
+        self.is_executing = False
 
-def main() -> None:
-    """Gera uma BT via LLM, faz ticks locais e encerra o contexto ROS."""
-    rclpy.init()
-    comando = (
-        "Va na cozinha e procure alguem. Se achar, diga oi. "
-        "Se nao achar ninguem, volte para a base."
-    )
+    def plano_callback(self, msg: String) -> None:
+        if self.is_executing:
+            self.get_logger().warning('O robô já está executando uma missão. Plano ignorado.')
+            return
 
-    try:
-        arvore_json = gerar_bt_json(comando)
-        raiz = montar_arvore_recursiva(arvore_json)
-        arvore = py_trees.trees.BehaviourTree(raiz)
+        try:
+            # O payload vem do YASMIN Orchestrator
+            payload = json.loads(msg.data)
+            bt_json = payload.get('behavior_tree')
+            
+            if not bt_json:
+                self.get_logger().error('Nenhuma Behavior Tree encontrada no payload JSON.')
+                return
 
-        print("--- EXECUTANDO BEHAVIOR TREE ---")
-        for _ in range(10):
+            self.get_logger().info(f"\nNova Missão Recebida! Construindo Árvore de Comportamento...")
+            
+            # Monta a árvore dinâmica com base no JSON
+            raiz = montar_arvore_recursiva(bt_json)
+            arvore = py_trees.trees.BehaviourTree(raiz)
+            
+            # Dispara os motores/ciclos
+            self.executar_arvore(arvore)
+
+        except json.JSONDecodeError:
+            self.get_logger().error('JSON inválido recebido em /plano_execucao_fisica')
+        except Exception as e:
+            self.get_logger().error(f'Erro fatal ao montar/executar a árvore: {e}')
+
+    def executar_arvore(self, arvore: py_trees.trees.BehaviourTree) -> None:
+        self.is_executing = True
+        print("-" * 50)
+        print("[ROBOT ACTUATORS] INICIANDO EXECUÇÃO FÍSICA")
+        print("-" * 50)
+        
+        # Faz 'tick' até concluir a missão toda (SUCCESS) ou falhar (FAILURE)
+        while True:
             arvore.tick()
-            if raiz.status == py_trees.common.Status.SUCCESS:
+            status_atual = arvore.root.status
+            
+            if status_atual == py_trees.common.Status.SUCCESS:
+                print("MISSÃO CONCLUÍDA COM SUCESSO!")
                 break
+            elif status_atual == py_trees.common.Status.FAILURE:
+                print("FALHA NA EXECUÇÃO DA MISSÃO (Bloqueio Físico)!")
+                break
+            
+            # Frequência de atualização da árvore (simulação de ciclo ROS real)
+            time.sleep(0.5) 
 
-    except Exception as e:
-        print(f"Erro: {e}")
+        print("-" * 50 + "\n")
+        self.is_executing = False
+
+def main(args=None) -> None:
+    """Ponto de entrada do executável."""
+    rclpy.init(args=args)
+    node = BehaviorTreeExecutorNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
     finally:
+        node.destroy_node()
         rclpy.shutdown()
 
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
