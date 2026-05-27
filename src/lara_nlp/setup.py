@@ -5,14 +5,14 @@ Define console scripts para interpretação, avaliação e orquestração, e inc
 """
 from glob import glob
 
-from setuptools import setup
+from setuptools import setup, find_packages
 
 package_name = 'lara_nlp'
 
 setup(
     name=package_name,
     version='0.0.1',
-    packages=[package_name],
+    packages=find_packages(exclude=['test']),
     data_files=[
         ('share/ament_index/resource_index/packages',
          ['resource/' + package_name]),
@@ -32,6 +32,7 @@ setup(
             'orchestrator_node = lara_nlp.yasmin_orchestrator_node:main',
             'yasmin_orchestrator_node = lara_nlp.yasmin_orchestrator_node:main',
             'pipeline_trace_echo = lara_nlp.pipeline_trace_echo:main',
+            'behavior_tree_executor = lara_nlp.core.agente_bt:main',
         ],
     },
 )
