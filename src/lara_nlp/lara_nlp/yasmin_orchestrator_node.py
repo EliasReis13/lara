@@ -56,65 +56,71 @@ def _stage_h_blackboard(
     }
 
 
-def _resolve_routine(task: str) -> str:
-    """Nome interno da rotina física a partir da intenção."""
-    if 'navigate' in task or 'go' in task:
-        return 'nav'
-    if 'trash' in task or 'clean' in task:
-        return 'clean'
-    if 'find' in task or 'search' in task:
-        return 'vision'
-    if 'say' in task or 'tell' in task:
-        return 'speech'
-    return 'unmapped'
-
-
-def _build_bt_json(routine: str, params: Dict[str, Any]) -> Dict[str, Any]:
-    """JSON de BT mínima (ACTION / SEQUENCE), estilo bt_json_loader legado."""
+def _build_bt_json(task: str, params: dict) -> dict:
+    """Gera a árvore de comportamento (BT) mapeando a intenção extraída pelo LLM 
+    para as rotinas de hardware reais do robô BILL.
+    """
+    task = str(task).lower()
     children: list = []
-    if routine == 'nav':
-        children.append(
-            {
-                'type': 'ACTION',
-                'name': 'NAVIGATE',
-                'params': params,
-            }
-        )
-    elif routine == 'clean':
-        children.append(
-            {
-                'type': 'ACTION',
-                'name': 'CLEAN_OR_TRASH',
-                'params': params,
-            }
-        )
-    elif routine == 'vision':
-        children.append(
-            {
-                'type': 'ACTION',
-                'name': 'VISION_SEARCH',
-                'params': params,
-            }
-        )
-    elif routine == 'speech':
-        children.append(
-            {
-                'type': 'ACTION',
-                'name': 'SPEECH',
-                'params': params,
-            }
-        )
-    else:
-        children.append(
-            {
-                'type': 'ACTION',
-                'name': 'UNMAPPED_MISSION',
-                'params': params,
-            }
-        )
 
+    # Extração de parâmetros (fallback para 'unknown' se a LLM não trouxer)
+    loc = params.get("location", params.get("destination", "unknown"))
+    obj = params.get("object", params.get("item", params.get("entity", "unknown")))
+    tgt = params.get("target", params.get("target_person", "unknown"))
+
+    # Movimentação Simples (Navigation)
+    if 'navigate' in task or 'go' in task:
+        children.append({'type': 'ACTION', 'name': 'NAVIGATE', 'params': {'location': loc}})
+    
+    # Busca e Reconhecimento Visual (Vision)
+    elif 'search' in task or 'find' in task or 'locate' in task:
+        children.extend([
+            {'type': 'ACTION', 'name': 'NAVIGATE', 'params': {'location': loc}},
+            {'type': 'ACTION', 'name': 'VISION_SEARCH', 'params': {'target': tgt, 'object': obj}}
+        ])
+        
+    # Manipulação Simples (Grasp)
+    elif 'grasp' in task or 'get' in task or 'take' in task:
+        children.extend([
+            {'type': 'ACTION', 'name': 'NAVIGATE', 'params': {'location': loc}},
+            {'type': 'ACTION', 'name': 'GRASP', 'params': {'object': obj}}
+        ])
+        
+    # Tarefa Composta: Trazer (Bring/Deliver)
+    elif 'bring' in task or 'deliver' in task:
+        children.extend([
+            {'type': 'ACTION', 'name': 'NAVIGATE', 'params': {'location': loc}},
+            {'type': 'ACTION', 'name': 'GRASP', 'params': {'object': obj}},
+            {'type': 'ACTION', 'name': 'NAVIGATE', 'params': {'location': 'operator'}} # Retorna ao operador
+        ])
+        
+    # Tarefa Composta: Seguir (Follow/Escort)
+    elif 'follow' in task or 'escort' in task:
+        children.extend([
+            {'type': 'ACTION', 'name': 'NAVIGATE', 'params': {'location': loc}},
+            {'type': 'ACTION', 'name': 'VISION_SEARCH', 'params': {'target': tgt}},
+            {'type': 'ACTION', 'name': 'FOLLOW', 'params': {'target': tgt}}
+        ])
+        
+    # Tarefas Cognitivas e Contagem (Cognitive/Speech)
+    elif 'count' in task:
+        children.extend([
+            {'type': 'ACTION', 'name': 'NAVIGATE', 'params': {'location': loc}},
+            {'type': 'ACTION', 'name': 'VISUAL_COUNT', 'params': {'object': obj}},
+            {'type': 'ACTION', 'name': 'SPEECH_ANSWER', 'params': {}}
+        ])
+    elif 'ask' in task or 'tell' in task or 'query' in task:
+        children.append({'type': 'ACTION', 'name': 'COGNITIVE_SPEECH_NODE', 'params': params})
+        
+    # Fallback (Ação não mapeada)
+    else:
+        children.append({'type': 'ACTION', 'name': 'UNMAPPED_ACTION', 'params': {'original_task': task}})
+
+    # Se a árvore só tem um nó folha, retorna ele direto
     if len(children) == 1:
         return children[0]
+    
+    # Se tem mais de um passo, empacota num nó Sequence
     return {'type': 'SEQUENCE', 'children': children}
 
 
@@ -181,8 +187,7 @@ class YasminOrchestrator(Node):
                 trace_id=trace_id,
             )
 
-            routine = _resolve_routine(f_out['intent'])
-            i_out = _build_bt_json(routine, f_out['parameters'])
+            i_out = _build_bt_json(f_out['intent'], f_out['parameters'])
             emit_trace(
                 self,
                 'I_behavior_tree',
