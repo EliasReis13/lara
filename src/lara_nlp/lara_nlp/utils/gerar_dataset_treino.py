@@ -12,6 +12,7 @@ Note:
     O código dentro do diretório ``CommandGenerator`` não é mantido neste
     módulo; apenas importa-se o pacote ``robocupathome_generator``.
 """
+
 import json
 import os
 import sys
@@ -49,33 +50,65 @@ def gerar_json_gabarito(
 
     Returns:
         Texto JSON (string) ou ``None`` se a API falhar após retentativas.
-
-    Note:
-        Em erro HTTP 429 aguarda 25 s e tenta de novo (até 3 vezes).
     """
-    prompt = (
-        f"Você é um especialista em robótica para o robô BILL na ACSO. "
-        f"Converta este comando em um JSON puro para {arquitetura}: '{comando}'. "
-        f"Retorne apenas o objeto JSON, sem textos explicativos ou markdown."
+    # Definição do comportamento base do sistema
+    system_instruction = (
+        f"Você é o módulo de raciocínio lógico do robô BILL. "
+        f"Sua única função é traduzir instruções de linguagem natural em um plano de "
+        f"execução estruturado no formato JSON puro, voltado para a arquitetura: {arquitetura}."
     )
+
+    # Injeção de Schema dinâmico com base na arquitetura 
+    if "YASMIN" in arquitetura.upper():
+        schema_rules = (
+            "- O JSON DEVE conter a chave 'intent' (ex: 'navigate', 'find_person', 'grasp', 'follow', 'count').\n"
+            "- O JSON DEVE conter a chave 'parameters' contendo um dicionário com as entidades extraídas (ex: 'location', 'target', 'object').\n"
+            "- Exemplo de saída: {\"intent\": \"navigate\", \"parameters\": {\"location\": \"kitchen\", \"target\": \"table\"}}"
+        )
+    else:
+        # Regras para Behavior Tree
+        schema_rules = (
+            "- O JSON DEVE representar uma árvore hierárquica.\n"
+            "- O nó raiz deve indicar a estrutura lógica, contendo a chave 'tipo' (ex: 'Sequence', 'Fallback') e 'filhos' (lista).\n"
+            "- Os nós folha (ações físicas) devem ter 'tipo': 'Acao', além das chaves 'nome' (ex: 'NAVIGATE') e 'params'.\n"
+            "- Exemplo de saída: {\"tipo\": \"Sequence\", \"filhos\": [{\"tipo\": \"Acao\", \"nome\": \"NAVIGATE\", \"params\": {\"location\": \"kitchen\"}}]}"
+        )
+
+    # Montagem do prompt final com travas de segurança
+    prompt = f"""{system_instruction}
+
+    DIRETRIZES DE ESTRUTURA ({arquitetura}):
+    {schema_rules}
+
+    COMANDO DO USUÁRIO:
+    "{comando}"
+
+    REGRAS ESTRITAS DE SAÍDA:
+    1. Retorne APENAS o objeto JSON válido e serializável.
+    2. NÃO inclua blocos de formatação markdown (como ```json).
+    3. NÃO escreva nenhuma explicação antes ou depois do código.
+    """
 
     for _ in range(3):
         try:
+            
             response = client.models.generate_content(
                 model='gemini-2.5-flash-lite',
                 contents=prompt,
             )
-            return response.text.replace('```json', '').replace('```', '').strip()
+            
+            # Mantém a limpeza por segurança caso o modelo desobedeça a regra 2
+            texto_limpo = response.text.replace('```json', '').replace('```', '').strip()
+            return texto_limpo
+            
         except Exception as e:
             if "429" in str(e):
-                print(
-                    "  [!] Limite de cota atingido. Aguardando 25s para resfriar a API...")
+                print("  [!] Limite de cota atingido. Aguardando 25s para resfriar a API...")
                 time.sleep(25)
             else:
                 print(f"  [!] Erro na API ao processar {arquitetura}: {e}")
                 return None
     return None
-
 
 def main() -> None:
     """Configura cliente, gerador RoboCup e acrescenta linhas ao JSONL de saída."""
@@ -132,7 +165,7 @@ def main() -> None:
                 f.write(json.dumps(registro, ensure_ascii=False) + "\n")
                 f.flush()
 
-    print(f"\n✅ Dataset de TCC concluído com sucesso em: {output_path}")
+    print(f"\nDataset de TCC concluído com sucesso em: {output_path}")
 
 
 if __name__ == "__main__":
