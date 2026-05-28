@@ -1,0 +1,686 @@
+[
+  {
+    "indice": 1,
+    "comando": "Tell me what is the thinnest snack on the oficce cabinet",
+    "intent": "FIND",
+    "params": {
+      "source_location": "office_cabinet",
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "thinnest_snack"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "source_location",
+        "value": "office_cabinet",
+        "kb_category": "locations|rooms"
+      },
+      {
+        "field": "target_object",
+        "value": "thinnest_snack",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 4941.29,
+    "latencia_total_ms": 4943.75,
+    "bt_resumo": "NAVIGATE(office_cabinet) > VISION_SEARCH(thinnest_snack)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 2,
+    "comando": "Answer the quiz of the person raising their left arm in the living room",
+    "intent": "FIND",
+    "params": {
+      "source_location": "living room",
+      "destination_location": null,
+      "target_person": "person",
+      "target_object": "left arm"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_person",
+        "value": "person",
+        "kb_category": "people"
+      },
+      {
+        "field": "target_object",
+        "value": "left arm",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 1538.01,
+    "latencia_total_ms": 1540.42,
+    "bt_resumo": "NAVIGATE(living room) > VISION_SEARCH(person)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 3,
+    "comando": "Tell me what is the thinnest object on the tv stand",
+    "intent": "FIND",
+    "params": {
+      "source_location": "tv stand",
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "thinnest object"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_object",
+        "value": "thinnest object",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 4879.14,
+    "latencia_total_ms": 4881.55,
+    "bt_resumo": "NAVIGATE(tv stand) > VISION_SEARCH(thinnest object)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 4,
+    "comando": "Tell me what is the smallest object on the office table",
+    "intent": "FIND",
+    "params": {
+      "source_location": null,
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "smallest object on the office table"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_object",
+        "value": "smallest object on the office table",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 1001.61,
+    "latencia_total_ms": 1004.17,
+    "bt_resumo": "VISION_SEARCH(smallest object on the office table)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 5,
+    "comando": "Tell me the pose of the person in the office",
+    "intent": "FIND",
+    "params": {
+      "source_location": "office",
+      "destination_location": null,
+      "target_person": "person",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_person",
+        "value": "person",
+        "kb_category": "people"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 5029.56,
+    "latencia_total_ms": 5032.03,
+    "bt_resumo": "NAVIGATE(office) > VISION_SEARCH(person)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 6,
+    "comando": "Grasp a Nescau from the shelf and give it to Gael in the office",
+    "intent": "BRING",
+    "params": {
+      "source_location": "shelf",
+      "destination_location": "office",
+      "target_person": "Gael",
+      "target_object": "Nescau"
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 3689.02,
+    "latencia_total_ms": 3691.46,
+    "bt_resumo": "NAVIGATE(shelf) > GRASP(Nescau) > NAVIGATE(office)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 7,
+    "comando": "Navigate to the kitchen then meet Heitor and say the day of the month",
+    "intent": "ESCORT",
+    "params": {
+      "source_location": "kitchen",
+      "destination_location": "Heitor",
+      "target_person": "Heitor",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "destination_location",
+        "value": "Heitor",
+        "kb_category": "locations|rooms"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 5107.96,
+    "latencia_total_ms": 5110.51,
+    "bt_resumo": "NAVIGATE(kitchen) > VISION_SEARCH(Heitor) > FOLLOW(Heitor)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 8,
+    "comando": "Meet Arthur in the office and follow them",
+    "intent": "ESCORT",
+    "params": {
+      "source_location": "office",
+      "destination_location": null,
+      "target_person": "Arthur",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 5080.23,
+    "latencia_total_ms": 5082.76,
+    "bt_resumo": "NAVIGATE(office) > VISION_SEARCH(Arthur) > FOLLOW(Arthur)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 9,
+    "comando": "Navigate to the bedroom then meet Samuel and escort them to the kitchen",
+    "intent": "ESCORT",
+    "params": {
+      "source_location": "bedroom",
+      "destination_location": "kitchen",
+      "target_person": "Samuel",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 3056.37,
+    "latencia_total_ms": 3058.78,
+    "bt_resumo": "NAVIGATE(bedroom) > VISION_SEARCH(Samuel) > FOLLOW(Samuel)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 10,
+    "comando": "Tell me how many sitting persons are in the kitchen",
+    "intent": "FIND",
+    "params": {
+      "source_location": "kitchen",
+      "destination_location": null,
+      "target_person": "sitting",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_person",
+        "value": "sitting",
+        "kb_category": "people"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 5076.46,
+    "latencia_total_ms": 5078.59,
+    "bt_resumo": "NAVIGATE(kitchen) > VISION_SEARCH(sitting)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 11,
+    "comando": "Answer the quiz of the person pointing to the right in the office",
+    "intent": "FIND",
+    "params": {
+      "source_location": null,
+      "destination_location": null,
+      "target_person": "person pointing to the right in the office",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_person",
+        "value": "person pointing to the right in the office",
+        "kb_category": "people"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 5082.5,
+    "latencia_total_ms": 5084.86,
+    "bt_resumo": "VISION_SEARCH(person pointing to the right in the office)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 12,
+    "comando": "Tell me what is the smallest cleaning supply on the shelf",
+    "intent": "FIND",
+    "params": {
+      "source_location": "shelf",
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "smallest cleaning supply"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_object",
+        "value": "smallest cleaning supply",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 4976.83,
+    "latencia_total_ms": 4979.03,
+    "bt_resumo": "NAVIGATE(shelf) > VISION_SEARCH(smallest cleaning supply)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 13,
+    "comando": "Tell me how many cleaning supplies there are on the oficce cabinet",
+    "intent": "FIND",
+    "params": {
+      "source_location": "office cabinet",
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "cleaning supplies"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "source_location",
+        "value": "office cabinet",
+        "kb_category": "locations|rooms"
+      },
+      {
+        "field": "target_object",
+        "value": "cleaning supplies",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 2399.83,
+    "latencia_total_ms": 2402.0,
+    "bt_resumo": "NAVIGATE(office cabinet) > VISION_SEARCH(cleaning supplies)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 14,
+    "comando": "Go to the office then find a cleaning supply and take it and put it on the bed",
+    "intent": "BRING",
+    "params": {
+      "source_location": "office",
+      "destination_location": "bed",
+      "target_person": null,
+      "target_object": "cleaning supply"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_object",
+        "value": "cleaning supply",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 2971.15,
+    "latencia_total_ms": 2973.76,
+    "bt_resumo": "NAVIGATE(office) > GRASP(cleaning supply) > NAVIGATE(bed)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 15,
+    "comando": "Bring me a Brush from the kitchen table",
+    "intent": "BRING",
+    "params": {
+      "source_location": "kitchen table",
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "Brush"
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 4862.26,
+    "latencia_total_ms": 4864.69,
+    "bt_resumo": "NAVIGATE(kitchen table) > GRASP(Brush) > NAVIGATE(operator)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 16,
+    "comando": "Tell me how many people in the office are wearing white shirts",
+    "intent": "FIND",
+    "params": {
+      "source_location": null,
+      "destination_location": null,
+      "target_person": "people in the office wearing white shirts",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_person",
+        "value": "people in the office wearing white shirts",
+        "kb_category": "people"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 4864.42,
+    "latencia_total_ms": 4866.84,
+    "bt_resumo": "VISION_SEARCH(people in the office wearing white shirts)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 17,
+    "comando": "Bring me a Gatorede from the kitchen table",
+    "intent": "BRING",
+    "params": {
+      "source_location": "kitchen table",
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "Gatorede"
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 4953.14,
+    "latencia_total_ms": 4955.72,
+    "bt_resumo": "NAVIGATE(kitchen table) > GRASP(Gatorede) > NAVIGATE(operator)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 18,
+    "comando": "Tell me how many cleaning supplies there are on the shelf",
+    "intent": "FIND",
+    "params": {
+      "source_location": "shelf",
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "cleaning supplies"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_object",
+        "value": "cleaning supplies",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 2336.05,
+    "latencia_total_ms": 2338.51,
+    "bt_resumo": "NAVIGATE(shelf) > VISION_SEARCH(cleaning supplies)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 19,
+    "comando": "Follow Samuel from the trashbin to the bedroom",
+    "intent": "NAVIGATE",
+    "params": {
+      "source_location": "trashbin",
+      "destination_location": "bedroom",
+      "target_person": null,
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 5118.63,
+    "latencia_total_ms": 5120.86,
+    "bt_resumo": "NAVIGATE(bedroom)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 20,
+    "comando": "Tell me how many waving persons are in the kitchen",
+    "intent": "FIND",
+    "params": {
+      "source_location": "kitchen",
+      "destination_location": null,
+      "target_person": "waving",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_person",
+        "value": "waving",
+        "kb_category": "people"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 5047.91,
+    "latencia_total_ms": 5050.35,
+    "bt_resumo": "NAVIGATE(kitchen) > VISION_SEARCH(waving)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 21,
+    "comando": "Go to the living room then meet Gabriel and follow them to the exit",
+    "intent": "ESCORT",
+    "params": {
+      "source_location": "living room",
+      "destination_location": "exit",
+      "target_person": "Gabriel",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 3101.23,
+    "latencia_total_ms": 3103.88,
+    "bt_resumo": "NAVIGATE(living room) > VISION_SEARCH(Gabriel) > FOLLOW(Gabriel)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 22,
+    "comando": "Guide the person raising their left arm from the sofa to the bedroom",
+    "intent": "ESCORT",
+    "params": {
+      "source_location": "sofa",
+      "destination_location": "bedroom",
+      "target_person": "raising their left arm",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_person",
+        "value": "raising their left arm",
+        "kb_category": "people"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 4925.95,
+    "latencia_total_ms": 4928.6,
+    "bt_resumo": "NAVIGATE(sofa) > VISION_SEARCH(raising their left arm) > FOLLOW(raising their left arm)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 23,
+    "comando": "Follow the person pointing to the left at the kitchen table",
+    "intent": "ESCORT",
+    "params": {
+      "source_location": "kitchen table",
+      "destination_location": "left",
+      "target_person": "person following the pointing gesture",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "destination_location",
+        "value": "left",
+        "kb_category": "locations|rooms"
+      },
+      {
+        "field": "target_person",
+        "value": "person following the pointing gesture",
+        "kb_category": "people"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 3192.03,
+    "latencia_total_ms": 3194.36,
+    "bt_resumo": "NAVIGATE(kitchen table) > VISION_SEARCH(person following the pointing gesture) > FOLLOW(person following the pointing gesture)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 24,
+    "comando": "Go to the trashbin then locate the standing person and say what day is today",
+    "intent": "ESCORT",
+    "params": {
+      "source_location": "trashbin",
+      "destination_location": "person",
+      "target_person": "standing person",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "destination_location",
+        "value": "person",
+        "kb_category": "locations|rooms"
+      },
+      {
+        "field": "target_person",
+        "value": "standing person",
+        "kb_category": "people"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 3506.25,
+    "latencia_total_ms": 3508.72,
+    "bt_resumo": "NAVIGATE(trashbin) > VISION_SEARCH(standing person) > FOLLOW(standing person)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 25,
+    "comando": "Tell me what is the biggest object on the office table",
+    "intent": "FIND",
+    "params": {
+      "source_location": null,
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "biggest object on the office table"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "target_object",
+        "value": "biggest object on the office table",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 4982.11,
+    "latencia_total_ms": 4984.61,
+    "bt_resumo": "VISION_SEARCH(biggest object on the office table)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 26,
+    "comando": "Follow Samuel from the office chair to the living room",
+    "intent": "NAVIGATE",
+    "params": {
+      "source_location": "office chair",
+      "destination_location": "living room",
+      "target_person": null,
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 4950.3,
+    "latencia_total_ms": 4952.68,
+    "bt_resumo": "NAVIGATE(living room)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 27,
+    "comando": "Follow Heitor from the sink to the kitchen",
+    "intent": "NAVIGATE",
+    "params": {
+      "source_location": "sink",
+      "destination_location": "kitchen",
+      "target_person": null,
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 5002.3,
+    "latencia_total_ms": 5004.59,
+    "bt_resumo": "NAVIGATE(kitchen)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 28,
+    "comando": "Give me a Peanuts from the shelf",
+    "intent": "BRING",
+    "params": {
+      "source_location": "shelf",
+      "destination_location": null,
+      "target_person": null,
+      "target_object": "Peanuts"
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 1222.78,
+    "latencia_total_ms": 1224.92,
+    "bt_resumo": "NAVIGATE(shelf) > GRASP(Peanuts) > NAVIGATE(operator)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 29,
+    "comando": "Follow Heloisa from the exit to the bedroom",
+    "intent": "ESCORT",
+    "params": {
+      "source_location": "exit",
+      "destination_location": "bedroom",
+      "target_person": "Heloisa",
+      "target_object": null
+    },
+    "violations": [],
+    "warnings": [],
+    "would_reject": false,
+    "latencia_lara_ms": 3015.69,
+    "latencia_total_ms": 3017.79,
+    "bt_resumo": "NAVIGATE(exit) > VISION_SEARCH(Heloisa) > FOLLOW(Heloisa)",
+    "old_status": "OK"
+  },
+  {
+    "indice": 30,
+    "comando": "Take a snack from the oficce cabinet and bring it to me",
+    "intent": "BRING",
+    "params": {
+      "source_location": "office cabinet",
+      "destination_location": "operator",
+      "target_person": null,
+      "target_object": "snack"
+    },
+    "violations": [],
+    "warnings": [
+      {
+        "field": "source_location",
+        "value": "office cabinet",
+        "kb_category": "locations|rooms"
+      },
+      {
+        "field": "target_object",
+        "value": "snack",
+        "kb_category": "objects"
+      }
+    ],
+    "would_reject": false,
+    "latencia_lara_ms": 4951.27,
+    "latencia_total_ms": 4953.56,
+    "bt_resumo": "NAVIGATE(office cabinet) > GRASP(snack) > NAVIGATE(operator)",
+    "old_status": "OK"
+  }
+]
