@@ -144,6 +144,8 @@ class ValidationRunner(Node):
             String, "/plano_json", self.on_plano_json, 10)
         self.sub_exec = self.create_subscription(
             String, "/plano_execucao_fisica", self.on_plano_execucao, 10)
+        self.sub_rejected = self.create_subscription(
+            String, "/plano_rejeitado", self.on_plano_rejeitado, 10)
 
         try:
             self.commands: List[str] = _load_commands(self.commands_path)
@@ -163,6 +165,8 @@ class ValidationRunner(Node):
         self.plano_json_dict: Optional[Dict[str, Any]] = None
         self.plano_exec_raw: Optional[str] = None
         self.plano_exec_dict: Optional[Dict[str, Any]] = None
+        self.plano_rejected_raw: Optional[str] = None
+        self.plano_rejected_dict: Optional[Dict[str, Any]] = None
 
         self.watchdog = None
 
@@ -202,6 +206,8 @@ class ValidationRunner(Node):
         self.plano_json_dict = None
         self.plano_exec_raw = None
         self.plano_exec_dict = None
+        self.plano_rejected_raw = None
+        self.plano_rejected_dict = None
         self.t_plano_json = 0.0
 
         msg = String()
@@ -240,6 +246,18 @@ class ValidationRunner(Node):
             self.plano_exec_dict = None
         self._maybe_advance()
 
+    def on_plano_rejeitado(self, msg: String) -> None:
+        """Captura rejeições do Validation Gate (Sprint 2)."""
+        if self.current_command is None:
+            return
+        self.plano_rejected_raw = msg.data
+        try:
+            self.plano_rejected_dict = json.loads(msg.data)
+        except (json.JSONDecodeError, TypeError, ValueError):
+            self.plano_rejected_dict = None
+        self._record("REJECTED")
+        self._run_next()
+
     def _maybe_advance(self) -> None:
         if self.plano_json_raw is None or self.plano_exec_raw is None:
             return
@@ -277,9 +295,24 @@ class ValidationRunner(Node):
 
         plan = self.plano_json_dict if isinstance(
             self.plano_json_dict, dict) else {}
-        bt = (
-            self.plano_exec_dict.get("behavior_tree")
-            if isinstance(self.plano_exec_dict, dict) else None
+        exec_dict = self.plano_exec_dict if isinstance(
+            self.plano_exec_dict, dict) else None
+        rej_dict = self.plano_rejected_dict if isinstance(
+            self.plano_rejected_dict, dict) else None
+
+        bt = exec_dict.get("behavior_tree") if exec_dict else None
+        warnings = exec_dict.get("warnings") if exec_dict else None
+
+        rejection_reason = rej_dict.get("reason", "") if rej_dict else ""
+        violations = rej_dict.get("violations", []) if rej_dict else []
+        violations_summary = "; ".join(
+            f"{v.get('rule', '?')}({','.join(v.get('missing', []))})"
+            for v in violations
+        ) if violations else ""
+
+        kb_warnings_summary = ", ".join(
+            f"{w.get('field')}={w.get('value')}"
+            for w in (warnings or [])
         )
 
         self.results.append({
@@ -292,6 +325,9 @@ class ValidationRunner(Node):
             "target_person": plan.get("target_person", ""),
             "target_object": plan.get("target_object", ""),
             "schema_valido": _validate_strict_schema(self.plano_json_dict),
+            "rejection_reason": rejection_reason,
+            "violations": violations_summary,
+            "kb_warnings": kb_warnings_summary,
             "latencia_lara_ms": latency_lara_ms,
             "latencia_orchestrator_ms": latency_orch_ms,
             "latencia_total_ms": latency_total_ms,
@@ -310,6 +346,7 @@ class ValidationRunner(Node):
             "source_location", "destination_location",
             "target_person", "target_object",
             "schema_valido",
+            "rejection_reason", "violations", "kb_warnings",
             "latencia_lara_ms", "latencia_orchestrator_ms",
             "latencia_total_ms",
             "bt_resumo", "plano_json", "behavior_tree",
@@ -322,10 +359,16 @@ class ValidationRunner(Node):
 
         total = len(self.results)
         ok = sum(1 for r in self.results if r["status"] == "OK")
+        rejected = sum(1 for r in self.results if r["status"] == "REJECTED")
+        timeouts = sum(
+            1 for r in self.results if r["status"].startswith("TIMEOUT"))
         valid = sum(1 for r in self.results if r["schema_valido"] == 1)
+        with_warnings = sum(
+            1 for r in self.results if r["kb_warnings"])
         self.get_logger().info(
-            f"Concluído: {ok}/{total} OK | schema válido: {valid}/{total}. "
-            f"CSV: {self.output_csv}")
+            f"Concluído: OK={ok}/{total} | REJECTED={rejected} | "
+            f"TIMEOUT={timeouts} | schema_válido={valid}/{total} | "
+            f"com_kb_warnings={with_warnings}. CSV: {self.output_csv}")
         if rclpy.ok():
             rclpy.shutdown()
 

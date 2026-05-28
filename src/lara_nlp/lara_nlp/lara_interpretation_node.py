@@ -25,7 +25,8 @@ Environment:
         ``{LARA_WORKSPACE}/models/lara_lora_v2``.
 
 Requires:
-    GPU CUDA para inferência (tokenizer em ``cuda``).
+    GPU CUDA recomendada (auto-fallback para CPU se ``torch.cuda.is_available()``
+    for falso ou se a transferência para CUDA falhar em runtime).
 """
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import rclpy
+import torch
 from rclpy.node import Node
 
 from std_msgs.msg import String
@@ -167,6 +169,15 @@ SYSTEM_PROMPT = (
     "  4. NÃO inclua listas de passos, comentários, action_sequence, etc.\n"
     "  5. Saída = exatamente um objeto JSON, sem texto adicional.\n"
 )
+
+
+# ---------------------------------------------------------------------------
+# Parâmetros de geração do LLM (tunáveis via ambiente).
+# ---------------------------------------------------------------------------
+
+#: Tamanho máximo do JSON gerado. O schema estrito tem ~100 tokens; 160 dá
+#: folga e corta a latência dos casos patológicos pela metade (vs 512).
+LARA_MAX_NEW_TOKENS = int(os.environ.get("LARA_MAX_NEW_TOKENS", "160"))
 
 
 # ---------------------------------------------------------------------------
@@ -343,13 +354,39 @@ class LaraInterpretationNode(Node):
         self.model_name = str(workspace / "models" / "lara_lora_v2")
         self.get_logger().info(f"LARA: Carregando cérebro de: {self.model_name}")
 
-        self.model, self.tokenizer = FastLanguageModel.from_pretrained(
-            model_name=self.model_name,
-            max_seq_length=2048,
-            load_in_4bit=True,
+        cuda_available = torch.cuda.is_available()
+        self.device = "cuda" if cuda_available else "cpu"
+        if cuda_available:
+            self.get_logger().info(
+                f"LARA: CUDA disponível -> usando GPU "
+                f"({torch.cuda.get_device_name(0)})."
+            )
+        else:
+            self.get_logger().warning(
+                "LARA: CUDA indisponível -> caindo para CPU. "
+                "A latência será MUITO maior; isto é apenas fallback de segurança."
+            )
+
+        try:
+            self.model, self.tokenizer = FastLanguageModel.from_pretrained(
+                model_name=self.model_name,
+                max_seq_length=2048,
+                load_in_4bit=cuda_available,
+            )
+            FastLanguageModel.for_inference(self.model)
+        except Exception as exc:
+            self.get_logger().fatal(
+                f"LARA: falha ao carregar o modelo em '{self.model_name}': {exc}"
+            )
+            raise
+
+        if self.tokenizer.pad_token_id is None and self.tokenizer.eos_token_id is not None:
+            self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
+
+        self.get_logger().info(
+            f"LARA: Cérebro carregado em '{self.device}'. "
+            f"max_new_tokens={LARA_MAX_NEW_TOKENS}. Pronto para inferência!"
         )
-        FastLanguageModel.for_inference(self.model)
-        self.get_logger().info("LARA: Cérebro carregado e pronto para inferência!")
 
         self.subscription = self.create_subscription(
             String, '/comando_voz', self.listener_callback, 10)
@@ -373,9 +410,36 @@ class LaraInterpretationNode(Node):
             f"{SYSTEM_PROMPT}\n\n### Instrução:\n{msg.data}\n\n### Resposta:\n"
         )
 
-        inputs = self.tokenizer([full_prompt], return_tensors="pt").to("cuda")
-        outputs = self.model.generate(
-            **inputs, max_new_tokens=512, use_cache=True)
+        try:
+            inputs = self.tokenizer(
+                [full_prompt], return_tensors="pt"
+            ).to(self.device)
+            outputs = self.model.generate(
+                **inputs,
+                max_new_tokens=LARA_MAX_NEW_TOKENS,
+                do_sample=False,
+                use_cache=True,
+                eos_token_id=self.tokenizer.eos_token_id,
+                pad_token_id=self.tokenizer.pad_token_id,
+            )
+        except torch.cuda.OutOfMemoryError:
+            self.get_logger().error(
+                "LARA: OOM na GPU durante inferência. Limpando cache e "
+                "tentando novamente na CPU."
+            )
+            torch.cuda.empty_cache()
+            self.device = "cpu"
+            inputs = self.tokenizer(
+                [full_prompt], return_tensors="pt"
+            ).to(self.device)
+            outputs = self.model.generate(
+                **inputs,
+                max_new_tokens=LARA_MAX_NEW_TOKENS,
+                do_sample=False,
+                use_cache=True,
+                eos_token_id=self.tokenizer.eos_token_id,
+                pad_token_id=self.tokenizer.pad_token_id,
+            )
         raw_response = self.tokenizer.batch_decode(outputs)[0]
 
         emit_trace(

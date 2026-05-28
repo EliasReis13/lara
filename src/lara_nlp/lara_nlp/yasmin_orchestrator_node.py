@@ -1,19 +1,35 @@
 """Nó ROS 2 orquestrador: recebe plano JSON da LARA e encadeia estágios E–J.
 
-Inscrito em ``/plano_json``; publica em ``/plano_execucao_fisica``.
+Inscrito em ``/plano_json``; publica em ``/plano_execucao_fisica`` quando o
+plano é válido e executável, ou em ``/plano_rejeitado`` quando falha o
+**Validation Gate** (Sprint 2).
+
 Trabalha com o **schema estrito** publicado por
 ``lara_interpretation_node`` (chaves ``intent``, ``source_location``,
 ``destination_location``, ``target_person``, ``target_object``) e despacha a
 Behavior Tree por *intent* canônico, eliminando *Entity Pollution* e
-*Priority Inversion*. Estágios G–H permanecem como placeholders até a
-integração com KB e blackboard YASMIN reais.
+*Priority Inversion*.
+
+Sprint 2 adicionou dois estágios entre F (extração) e I (construção da BT):
+
+* **F.5 — Validation Gate** (HARD): verifica campos obrigatórios por intent.
+  Se faltar um campo crítico, NÃO publica em ``/plano_execucao_fisica`` e
+  emite uma mensagem em ``/plano_rejeitado`` com motivo estruturado.
+* **F.6 — KB Validation** (SOFT): se ``LARA_KB_VALIDATION=true``, confronta
+  entidades (objetos, locais, pessoas) com o vocabulário GPSR carregado de
+  ``$LARA_WORKSPACE/src/lara_nlp/CommandGenerator/data``. Entidades
+  desconhecidas viram itens em ``warnings`` no payload, mas NÃO bloqueiam
+  a execução — o robô pode tentar mesmo assim (variação de digitação).
 
 Com ``LARA_PIPELINE_TRACE=1``, emite JSON em ``/pipeline/trace``.
 """
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, Dict, List, Optional, Tuple
+import os
+import re
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from lara_nlp.pipeline_trace import emit_trace, new_trace_id, trace_enabled
 
@@ -81,6 +97,179 @@ _LEGACY_KEY_ALIASES: Dict[str, str] = {
     "destination": "destination_location", "to": "destination_location",
     "destination_room": "destination_location",
 }
+
+
+# ---------------------------------------------------------------------------
+# Sprint 2 — Validation Gate: campos obrigatórios por intent.
+# ---------------------------------------------------------------------------
+
+#: Regras de completude por intent canônico.
+#:
+#: * ``all_of`` -> todos os campos listados devem estar presentes (não None).
+#: * ``any_of`` -> pelo menos um dos campos listados deve estar presente.
+#:
+#: Falha em qualquer regra é HARD: o orquestrador rejeita o plano.
+_REQUIRED_FIELDS_BY_INTENT: Dict[str, Dict[str, Tuple[str, ...]]] = {
+    "NAVIGATE": {"any_of": ("destination_location", "source_location")},
+    "BRING":    {"all_of": ("target_object",)},
+    "ESCORT":   {"all_of": ("target_person",)},
+    "FIND":     {"any_of": ("target_object", "target_person")},
+    "GRASP":    {"all_of": ("target_object",)},
+    "INTERACT": {},
+}
+
+
+def _validate_completeness(
+    intent: str, params: Dict[str, Optional[str]]
+) -> List[Dict[str, Any]]:
+    """Valida campos obrigatórios para o intent canônico recebido.
+
+    Args:
+        intent: Intent canônico (já normalizado).
+        params: Dicionário com as 4 chaves estritas.
+
+    Returns:
+        Lista (possivelmente vazia) de violações estruturadas, cada uma com
+        ``{"rule": "all_of"|"any_of", "fields": [...], "missing": [...]}``.
+    """
+    spec = _REQUIRED_FIELDS_BY_INTENT.get(intent, {})
+    violations: List[Dict[str, Any]] = []
+
+    all_of = spec.get("all_of", ())
+    missing_all = [f for f in all_of if not params.get(f)]
+    if missing_all:
+        violations.append({
+            "rule": "all_of",
+            "fields": list(all_of),
+            "missing": missing_all,
+        })
+
+    any_of = spec.get("any_of", ())
+    if any_of and not any(params.get(f) for f in any_of):
+        violations.append({
+            "rule": "any_of",
+            "fields": list(any_of),
+            "missing": list(any_of),
+        })
+
+    return violations
+
+
+# ---------------------------------------------------------------------------
+# Sprint 2 — KB Validation (opcional): vocabulário GPSR.
+# ---------------------------------------------------------------------------
+
+_KB_ENV = os.environ.get("LARA_KB_VALIDATION", "false").strip().lower()
+KB_VALIDATION_ENABLED = _KB_ENV in ("1", "true", "yes", "on")
+
+#: Path opcional onde estão os Markdown da arena. Default segue o layout do
+#: CommandGenerator clonado pelo entrypoint.sh.
+_DEFAULT_KB_BASE = (
+    Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
+    / "src" / "lara_nlp" / "CommandGenerator" / "data"
+)
+
+
+def _normalize_for_kb(value: Optional[str]) -> Optional[str]:
+    """Normalização agressiva para comparar com o vocabulário KB."""
+    if value is None:
+        return None
+    return re.sub(r"[^a-z0-9 ]+", "", value.lower()).strip() or None
+
+
+def _load_competition_kb(
+    base: Path = _DEFAULT_KB_BASE,
+) -> Optional[Dict[str, Set[str]]]:
+    """Carrega o vocabulário GPSR (people/rooms/locations/objects).
+
+    Returns:
+        Dicionário ``{"people": set, "rooms": set, "locations": set,
+        "objects": set}`` quando todos os arquivos existem, ou ``None`` se
+        algum arquivo está ausente (KB cai automaticamente em "off").
+    """
+    files = {
+        "people":    base / "names" / "names.md",
+        "rooms":     base / "maps" / "room_names.md",
+        "locations": base / "maps" / "location_names.md",
+        "objects":   base / "objects" / "objects.md",
+    }
+    if not all(p.is_file() for p in files.values()):
+        return None
+
+    def _read(p: Path) -> str:
+        return p.read_text(encoding="utf-8", errors="ignore")
+
+    people_raw = re.findall(r"\|\s*([A-Za-z]+)\s*\|", _read(files["people"]))
+    people = {_normalize_for_kb(n) for n in people_raw[1:]}
+
+    rooms_raw = re.findall(r"\|\s*(\w+ \w*)\s*\|", _read(files["rooms"]))
+    rooms = {_normalize_for_kb(r) for r in rooms_raw[1:]}
+
+    loc_pairs = re.findall(
+        r"\|\s*([0-9]+)\s*\|\s*([A-Za-z,\s, \(,\)]+)\|", _read(files["locations"])
+    )
+    locations = {
+        _normalize_for_kb(b.replace("(p)", "")) for _, b in loc_pairs
+    }
+
+    obj_raw = re.findall(r"\|\s*(\w+)\s*\|", _read(files["objects"]))
+    objects = {
+        _normalize_for_kb(o.replace("_", " "))
+        for o in obj_raw if o != "Objectname"
+    }
+
+    kb = {
+        "people": {x for x in people if x},
+        "rooms": {x for x in rooms if x},
+        "locations": {x for x in locations if x},
+        "objects": {x for x in objects if x},
+    }
+    return kb
+
+
+def _validate_kb(
+    params: Dict[str, Optional[str]],
+    kb: Optional[Dict[str, Set[str]]],
+) -> List[Dict[str, Any]]:
+    """Confronta entidades com o vocabulário KB; gera avisos SOFT.
+
+    O pronome ``operator`` e o valor ``unknown`` são sempre aceitos
+    (são contratos internos do pipeline, não entidades de arena).
+
+    Returns:
+        Lista de warnings ``{"field": ..., "value": ..., "kb_category": ...}``.
+        Vazia se a KB está desabilitada/ausente ou se tudo bate.
+    """
+    if kb is None:
+        return []
+
+    warnings: List[Dict[str, Any]] = []
+    checks = [
+        ("source_location",
+         lambda v: v in kb["locations"] or v in kb["rooms"],
+         "locations|rooms"),
+        ("destination_location",
+         lambda v: v in kb["locations"] or v in kb["rooms"],
+         "locations|rooms"),
+        ("target_person", lambda v: v in kb["people"], "people"),
+        ("target_object", lambda v: v in kb["objects"], "objects"),
+    ]
+    for field, predicate, category in checks:
+        raw = params.get(field)
+        if not raw:
+            continue
+        if raw == "operator":
+            continue
+        norm = _normalize_for_kb(raw)
+        if norm is None or norm == "unknown":
+            continue
+        if not predicate(norm):
+            warnings.append({
+                "field": field,
+                "value": raw,
+                "kb_category": category,
+            })
+    return warnings
 
 
 # ---------------------------------------------------------------------------
@@ -335,16 +524,40 @@ def _build_bt_json(intent: str, params: Dict[str, Any]) -> Dict[str, Any]:
 
 
 class YasminOrchestrator(Node):
-    """Encadeia parse -> extração -> KB stub -> blackboard -> BT -> publicação."""
+    """Encadeia parse -> extração -> validation -> KB -> BT -> publicação."""
 
     def __init__(self) -> None:
-        """Cria assinaturas ROS e publicador do plano de execução física."""
+        """Cria assinaturas ROS, publishers e tenta carregar o KB GPSR."""
         super().__init__('yasmin_orchestrator')
         self.subscription = self.create_subscription(
             String, '/plano_json', self.listener_callback, 10
         )
         self._pub_exec = self.create_publisher(
             String, '/plano_execucao_fisica', 10)
+        self._pub_rejected = self.create_publisher(
+            String, '/plano_rejeitado', 10)
+
+        self._kb: Optional[Dict[str, Set[str]]] = None
+        if KB_VALIDATION_ENABLED:
+            self._kb = _load_competition_kb()
+            if self._kb is None:
+                self.get_logger().warning(
+                    "LARA_KB_VALIDATION=true mas o vocabulário GPSR não foi "
+                    "encontrado em CommandGenerator/data/. KB-validation "
+                    "ficará DESLIGADA neste run."
+                )
+            else:
+                self.get_logger().info(
+                    f"KB carregada: people={len(self._kb['people'])}, "
+                    f"rooms={len(self._kb['rooms'])}, "
+                    f"locations={len(self._kb['locations'])}, "
+                    f"objects={len(self._kb['objects'])}."
+                )
+        else:
+            self.get_logger().info(
+                "KB-validation desativada (use LARA_KB_VALIDATION=true para ativar)."
+            )
+
         self.get_logger().info(
             'Orquestrador YASMIN iniciado. Aguardando planos em /plano_json...'
         )
@@ -373,6 +586,34 @@ class YasminOrchestrator(Node):
                 'F_extracao',
                 entrada=plan,
                 saida=f_out,
+                ok=True,
+                trace_id=trace_id,
+            )
+
+            violations = _validate_completeness(
+                f_out['intent'], f_out['parameters'])
+            emit_trace(
+                self,
+                'F5_validation_gate',
+                entrada=f_out,
+                saida={'violations': violations},
+                ok=not violations,
+                trace_id=trace_id,
+            )
+            if violations:
+                self._publish_rejection(
+                    plan, f_out, violations, trace_id)
+                return
+
+            kb_warnings = _validate_kb(f_out['parameters'], self._kb)
+            emit_trace(
+                self,
+                'F6_kb_validation',
+                entrada=f_out['parameters'],
+                saida={
+                    'enabled': self._kb is not None,
+                    'warnings': kb_warnings,
+                },
                 ok=True,
                 trace_id=trace_id,
             )
@@ -411,6 +652,7 @@ class YasminOrchestrator(Node):
                 'behavior_tree': i_out,
                 'blackboard_snapshot': h_out,
                 'source_plan': plan,
+                'warnings': kb_warnings,
             }
             out = String()
             out.data = json.dumps(final_payload, ensure_ascii=False)
@@ -425,8 +667,13 @@ class YasminOrchestrator(Node):
                 trace_id=trace_id,
             )
 
+            warn_note = (
+                f" (com {len(kb_warnings)} warning(s) KB)"
+                if kb_warnings else ""
+            )
             self.get_logger().info(
-                f"Plano físico publicado com sucesso para a intenção: '{f_out['intent']}'"
+                f"Plano físico publicado com sucesso para a intenção: "
+                f"'{f_out['intent']}'{warn_note}"
             )
 
         except Exception as e:
@@ -439,6 +686,47 @@ class YasminOrchestrator(Node):
                 trace_id=trace_id,
             )
             self.get_logger().error(f'Erro no Orquestrador: {e}')
+
+    def _publish_rejection(
+        self,
+        plan: Dict[str, Any],
+        f_out: Dict[str, Any],
+        violations: List[Dict[str, Any]],
+        trace_id: Optional[str],
+    ) -> None:
+        """Emite plano rejeitado em ``/plano_rejeitado`` e traceia o evento.
+
+        O payload contém o plano original, o intent canônico extraído e o
+        detalhamento das violações de completude — material suficiente para
+        um nó de *clarification* (Sprint 3) pedir ao usuário o campo
+        faltante.
+        """
+        rejection_payload = {
+            'reason': 'incomplete_plan',
+            'intent': f_out['intent'],
+            'parameters': f_out['parameters'],
+            'violations': violations,
+            'source_plan': plan,
+        }
+        msg = String()
+        msg.data = json.dumps(rejection_payload, ensure_ascii=False)
+        self._pub_rejected.publish(msg)
+
+        emit_trace(
+            self,
+            'F5_rejection',
+            entrada=f_out,
+            saida=rejection_payload,
+            ok=False,
+            trace_id=trace_id,
+        )
+
+        missing_summary = "; ".join(
+            f"{v['rule']}({','.join(v['missing'])})" for v in violations
+        )
+        self.get_logger().warning(
+            f"Plano REJEITADO (intent={f_out['intent']}): {missing_summary}."
+        )
 
     def _dispatch_routine(
         self, routine: str, params: Dict[str, Any], intent: str
