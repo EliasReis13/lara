@@ -12,7 +12,7 @@ package_name = 'lara_nlp'
 setup(
     name=package_name,
     version='0.0.1',
-    packages=find_packages(exclude=['test']),
+    packages=['lara_nlp', 'lara_nlp.core'],
     data_files=[
         ('share/ament_index/resource_index/packages',
          ['resource/' + package_name]),
@@ -33,6 +33,7 @@ setup(
             'yasmin_orchestrator_node = lara_nlp.yasmin_orchestrator_node:main',
             'pipeline_trace_echo = lara_nlp.pipeline_trace_echo:main',
             'behavior_tree_executor = lara_nlp.core.agente_bt:main',
+            'validation_runner = lara_nlp.validation_runner:main',
         ],
     },
 )
