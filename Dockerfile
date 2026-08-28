@@ -11,6 +11,9 @@ RUN apt-get update && apt-get install -y \
     libgl1 \
     libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
+
+# Ubuntu host usa render=110; o runtime NVIDIA injeta esse GID no container.
+RUN groupadd -g 110 render-gpu 2>/dev/null || true
     
 # 2. Instala a stack de IA da LARA (PyTorch + Unsloth)
 RUN pip install --no-cache-dir --break-system-packages --ignore-installed \

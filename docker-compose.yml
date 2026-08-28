@@ -7,15 +7,11 @@ services:
       - ./archive:/root/lara/archive
       - ./outputs:/root/lara/outputs
       - ./models:/root/lara/models
-    env_file:           
+      - ./entrypoint.sh:/entrypoint.sh:ro
+    env_file:
       - .env
     stdin_open: true
     tty: true
     network_mode: host
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+    # Requer nvidia-container-toolkit no host (ver README, secção GPU).
+    gpus: all

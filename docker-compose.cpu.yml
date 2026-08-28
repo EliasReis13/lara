@@ -1,0 +1,17 @@
+# Fallback sem GPU (testes ROS, colcon, pytest). Inferência LoRA não funciona.
+# Uso: docker compose -f docker-compose.cpu.yml up -d
+services:
+  lara_env:
+    build: .
+    container_name: lara_bot
+    volumes:
+      - ./src:/root/lara/src
+      - ./archive:/root/lara/archive
+      - ./outputs:/root/lara/outputs
+      - ./models:/root/lara/models
+      - ./entrypoint.sh:/entrypoint.sh:ro
+    env_file:
+      - .env
+    stdin_open: true
+    tty: true
+    network_mode: host
