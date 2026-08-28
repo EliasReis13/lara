@@ -11,3 +11,4 @@ models/
 src/lara_nlp/logs/
 src/lara_nlp/__pycache__/
 src/lara_nlp/lara_nlp/__pycache__/
+.cursor/
