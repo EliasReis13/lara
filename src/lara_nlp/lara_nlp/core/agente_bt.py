@@ -180,6 +180,7 @@ class BehaviorTreeExecutorNode(Node):
 
         self._tree: Optional[py_trees.trees.BehaviourTree] = None
         self._tick_timer = None
+        self._dead_timers = []
         self._mission_id: int = 0
 
         self.get_logger().info(
@@ -193,6 +194,7 @@ class BehaviorTreeExecutorNode(Node):
 
     def plano_callback(self, msg: String) -> None:
         """Recebe um novo plano físico e inicia/preempta a missão atual."""
+        self._reap_dead_timers()
         if self._tree is not None:
             if not BT_PREEMPT_ON_NEW_PLAN:
                 self.get_logger().warning(
@@ -280,10 +282,17 @@ class BehaviorTreeExecutorNode(Node):
     # -- encerramento -------------------------------------------------------
 
     def _stop_tree(self, reason: str) -> None:
-        """Cancela o timer de tick e libera a árvore atual."""
+        """Cancela o timer de tick e libera a árvore atual.
+
+        Não chama ``destroy_timer`` aqui: este método corre a partir do
+        callback do próprio timer (``_tick_once`` -> post-tick), e destruir
+        o handle nesse contexto é um *use-after-free* conhecido no rclpy.
+        O timer cancelado fica em ``_dead_timers`` e só é destruído em
+        :meth:`_reap_dead_timers`, fora da pilha do callback.
+        """
         if self._tick_timer is not None:
             self._tick_timer.cancel()
-            self.destroy_timer(self._tick_timer)
+            self._dead_timers.append(self._tick_timer)
             self._tick_timer = None
 
         if self._tree is not None:
@@ -296,9 +305,19 @@ class BehaviorTreeExecutorNode(Node):
 
         self.get_logger().info(f"BT parada (reason={reason}).")
 
+    def _reap_dead_timers(self) -> None:
+        """Destrói timers já cancelados, fora do callback que os disparou."""
+        for timer in self._dead_timers:
+            try:
+                self.destroy_timer(timer)
+            except Exception:
+                pass
+        self._dead_timers.clear()
+
     def destroy_node(self) -> bool:
         """Garante limpeza do tick timer antes de destruir o nó ROS."""
         self._stop_tree(reason="node_destroy")
+        self._reap_dead_timers()
         return super().destroy_node()
 
     # -- utilidades ---------------------------------------------------------
