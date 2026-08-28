@@ -41,23 +41,11 @@ from rclpy.node import Node
 
 from std_msgs.msg import String
 
+from lara_nlp.schema import ALLOWED_INTENTS, STRICT_KEYS
+
 
 _DEFAULT_COMMANDS_FILE = "comandos_validacao.txt"
 _DEFAULT_OUTPUT_CSV = "resultados_validacao_comandos.csv"
-
-#: Schema estrito esperado em ``/plano_json``.
-_STRICT_KEYS = (
-    "intent",
-    "source_location",
-    "destination_location",
-    "target_person",
-    "target_object",
-)
-
-#: Enum fechado de intents (espelhado de :mod:`lara_interpretation_node`).
-_ALLOWED_INTENTS = {
-    "NAVIGATE", "BRING", "ESCORT", "FIND", "GRASP", "INTERACT",
-}
 
 
 def _resolve_commands_path(workspace: Path) -> Path:
@@ -96,10 +84,10 @@ def _validate_strict_schema(plan: Optional[Dict[str, Any]]) -> int:
     """Retorna 1 se ``plan`` obedece ao schema estrito; caso contrário 0."""
     if not isinstance(plan, dict):
         return 0
-    for key in _STRICT_KEYS:
+    for key in STRICT_KEYS:
         if key not in plan:
             return 0
-    if plan.get("intent") not in _ALLOWED_INTENTS:
+    if plan.get("intent") not in ALLOWED_INTENTS:
         return 0
     return 1
 
@@ -320,6 +308,7 @@ class ValidationRunner(Node):
             "comando": self.current_command,
             "status": status,
             "intent": plan.get("intent", ""),
+            "intent_llm_raw": plan.get("intent_llm_raw", ""),
             "source_location": plan.get("source_location", ""),
             "destination_location": plan.get("destination_location", ""),
             "target_person": plan.get("target_person", ""),
@@ -342,7 +331,7 @@ class ValidationRunner(Node):
         os.makedirs(os.path.dirname(self.output_csv) or ".", exist_ok=True)
 
         fieldnames = [
-            "indice", "comando", "status", "intent",
+            "indice", "comando", "status", "intent", "intent_llm_raw",
             "source_location", "destination_location",
             "target_person", "target_object",
             "schema_valido",

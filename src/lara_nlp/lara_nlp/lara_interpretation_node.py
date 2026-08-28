@@ -15,14 +15,19 @@ ao **schema estrito** consumido pelo ``yasmin_orchestrator_node``:
       "target_object": null
     }
 
-Onde ``intent`` é uma das categorias canônicas
-(``NAVIGATE``, ``BRING``, ``ESCORT``, ``FIND``, ``GRASP``, ``INTERACT``) e cada
-chave de entidade é uma string ou ``null`` (nunca omitida). Esta normalização
-elimina *Entity Pollution* e *Priority Inversion* na geração da Behavior Tree.
+Onde ``intent`` pertence ao conjunto fechado definido em
+:mod:`lara_nlp.schema` e cada chave de entidade é uma string ou ``null``
+(nunca omitida). Esta normalização elimina *Entity Pollution* e
+*Priority Inversion* na geração da Behavior Tree.
+
+O intent emitido pelo LLM passa ainda por :mod:`lara_nlp.intent_refinement`,
+que o especializa a partir de evidência lexical do comando original. O valor
+bruto do LLM é preservado em ``intent_llm_raw`` para permitir ablação.
 
 Environment:
     LARA_WORKSPACE: Raiz do workspace (default: ``/root/lara``). Pesos em
         ``{LARA_WORKSPACE}/models/lara_lora_v2``.
+    LARA_MAX_NEW_TOKENS: Teto de tokens gerados por inferência (default 160).
 
 Requires:
     GPU CUDA recomendada (auto-fallback para CPU se ``torch.cuda.is_available()``
@@ -35,7 +40,7 @@ import logging
 import os
 import warnings
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Optional
 
 import rclpy
 import torch
@@ -43,132 +48,25 @@ from rclpy.node import Node
 
 from std_msgs.msg import String
 
+from lara_nlp.entity_extraction import (
+    build_compound_plans,
+    fix_person_location_fields,
+    load_vocabulary,
+)
+from lara_nlp.intent_refinement import refine_intent
 from lara_nlp.pipeline_trace import emit_trace, new_trace_id, trace_enabled
+from lara_nlp.prompt import build_prompt, extract_json_block, set_world_context, split_response
+from lara_nlp.robocup_competition_context import (
+    build_competition_context,
+    build_llm_world_context_text,
+)
+from lara_nlp.schema import is_compound_plan, to_strict_plan
+from lara_nlp.utils.build_dataset_lara import classify_intent
 
 from unsloth import FastLanguageModel
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 logging.getLogger("transformers.modeling_attn_mask_utils").setLevel(logging.ERROR)
-
-
-# ---------------------------------------------------------------------------
-# Strict schema definition (single source of truth shared com o orquestrador).
-# ---------------------------------------------------------------------------
-
-#: Conjunto fechado de intents canônicos aceitos no campo ``intent``.
-ALLOWED_INTENTS = (
-    "NAVIGATE",
-    "BRING",
-    "ESCORT",
-    "FIND",
-    "GRASP",
-    "INTERACT",
-)
-
-#: Chaves obrigatórias do JSON publicado (nessa ordem, para legibilidade).
-STRICT_KEYS = (
-    "intent",
-    "source_location",
-    "destination_location",
-    "target_person",
-    "target_object",
-)
-
-#: Pronomes (e variantes) que se referem ao operador humano.
-OPERATOR_PRONOUNS = {
-    "me", "my", "myself", "i", "self",
-    "us", "we", "our",
-    "you", "your",
-    "them", "they", "their",
-    "him", "his", "her", "hers",
-    "operator", "user",
-}
-
-#: Strings que devem ser tratadas como ``null``.
-_NULL_LIKE = {"", "null", "none", "nan", "n/a", "na", "undefined"}
-
-#: Mapeia *variantes* legadas do intent para o enum canônico.
-_INTENT_ALIASES: Dict[str, str] = {
-    # NAVIGATE -----------------------------------------------------------------
-    "navigate": "NAVIGATE", "navigate_to": "NAVIGATE", "go": "NAVIGATE",
-    "go_to": "NAVIGATE", "move": "NAVIGATE", "move_to": "NAVIGATE",
-    "drive": "NAVIGATE", "drive_to": "NAVIGATE",
-    # BRING --------------------------------------------------------------------
-    "bring": "BRING", "deliver": "BRING", "give": "BRING",
-    "hand_over": "BRING", "fetch_and_deliver": "BRING",
-    "navigate_and_retrieve": "BRING", "retrieve_and_deliver": "BRING",
-    # ESCORT -------------------------------------------------------------------
-    "escort": "ESCORT", "follow": "ESCORT", "guide": "ESCORT",
-    "accompany": "ESCORT", "lead": "ESCORT", "take_person": "ESCORT",
-    # FIND ---------------------------------------------------------------------
-    "find": "FIND", "search": "FIND", "search_for": "FIND",
-    "locate": "FIND", "look_for": "FIND", "identify": "FIND",
-    "see": "FIND", "detect": "FIND",
-    # GRASP --------------------------------------------------------------------
-    "grasp": "GRASP", "get": "GRASP", "take": "GRASP", "fetch": "GRASP",
-    "pick": "GRASP", "pick_up": "GRASP", "grab": "GRASP", "hold": "GRASP",
-    # INTERACT -----------------------------------------------------------------
-    "interact": "INTERACT", "speak": "INTERACT", "say": "INTERACT",
-    "tell": "INTERACT", "answer": "INTERACT", "ask": "INTERACT",
-    "count": "INTERACT", "greet": "INTERACT", "introduce": "INTERACT",
-    "salute": "INTERACT", "describe": "INTERACT",
-}
-
-#: Alias de chaves usadas por modelos antigos -> chave estrita.
-_KEY_ALIASES: Dict[str, str] = {
-    # target_object
-    "object": "target_object", "item": "target_object",
-    "entity": "target_object", "object_type": "target_object",
-    "item_type": "target_object", "what": "target_object",
-    "target_object": "target_object",
-    # target_person
-    "person": "target_person", "target": "target_person",
-    "name": "target_person", "recipient": "target_person",
-    "who": "target_person", "target_person": "target_person",
-    # source_location
-    "source": "source_location", "from": "source_location",
-    "origin": "source_location", "location": "source_location",
-    "room": "source_location", "where": "source_location",
-    "source_location": "source_location",
-    # destination_location
-    "destination": "destination_location", "to": "destination_location",
-    "dest": "destination_location",
-    "destination_room": "destination_location",
-    "recipient_location": "destination_location",
-    "destination_location": "destination_location",
-}
-
-
-# ---------------------------------------------------------------------------
-# Prompt: instrui o LLM a obedecer o schema estrito.
-# ---------------------------------------------------------------------------
-
-SYSTEM_PROMPT = (
-    "Você é o módulo de interpretação semântica do robô LARA. "
-    "Converta o comando em linguagem natural num único objeto JSON que obedece "
-    "ESTRITAMENTE ao schema abaixo. NÃO escreva nada antes ou depois do JSON.\n"
-    "\n"
-    "Schema (todas as chaves são obrigatórias):\n"
-    "  - \"intent\": uma das categorias EXATAMENTE neste conjunto fechado:\n"
-    "      * \"NAVIGATE\"  -> ir até um local sem manipular objetos ou pessoas\n"
-    "      * \"BRING\"     -> pegar um objeto e entregá-lo num destino\n"
-    "      * \"ESCORT\"    -> acompanhar/guiar uma pessoa de um local a outro\n"
-    "      * \"FIND\"      -> localizar visualmente uma pessoa/objeto, sem pegar\n"
-    "      * \"GRASP\"     -> agarrar/segurar um objeto, sem necessariamente entregar\n"
-    "      * \"INTERACT\"  -> falar, perguntar, contar, descrever, cumprimentar\n"
-    "  - \"source_location\":      onde a ação começa (string) ou null\n"
-    "  - \"destination_location\": onde a ação termina (string) ou null\n"
-    "  - \"target_person\":        pessoa alvo (string) ou null\n"
-    "  - \"target_object\":        objeto alvo (string) ou null\n"
-    "\n"
-    "Regras:\n"
-    "  1. Use SEMPRE essas 5 chaves; entidades ausentes recebem null.\n"
-    "  2. Pronomes que se referem ao operador (\"me\", \"my\", \"us\", \"them\")\n"
-    "     em campos de localização devem ser escritos literalmente como \"operator\".\n"
-    "  3. NÃO invente entidades que não estão no comando.\n"
-    "  4. NÃO inclua listas de passos, comentários, action_sequence, etc.\n"
-    "  5. Saída = exatamente um objeto JSON, sem texto adicional.\n"
-)
 
 
 # ---------------------------------------------------------------------------
@@ -178,162 +76,6 @@ SYSTEM_PROMPT = (
 #: Tamanho máximo do JSON gerado. O schema estrito tem ~100 tokens; 160 dá
 #: folga e corta a latência dos casos patológicos pela metade (vs 512).
 LARA_MAX_NEW_TOKENS = int(os.environ.get("LARA_MAX_NEW_TOKENS", "160"))
-
-
-# ---------------------------------------------------------------------------
-# Normalização defensiva: coage qualquer dicionário ao schema estrito.
-# ---------------------------------------------------------------------------
-
-def _normalize_scalar(value: Any) -> Optional[str]:
-    """Converte ``value`` em string normalizada ou ``None``.
-
-    Args:
-        value: Valor cru vindo do LLM (string, lista, None, número, etc.).
-
-    Returns:
-        ``None`` se o valor for ausente / *null-like*; caso contrário, uma
-        string aparada. Listas são unidas com ``", "``.
-    """
-    if value is None:
-        return None
-    if isinstance(value, list):
-        items = [s for s in (_normalize_scalar(v) for v in value) if s]
-        return ", ".join(items) if items else None
-    if isinstance(value, dict):
-        # Aceita {"name": "kitchen"} ou similar; cai para string serializada.
-        for k in ("name", "value", "label", "id"):
-            if k in value:
-                return _normalize_scalar(value[k])
-        return None
-    text = str(value).strip()
-    if text.lower() in _NULL_LIKE:
-        return None
-    return text
-
-
-def _normalize_location(value: Any) -> Optional[str]:
-    """Igual a :func:`_normalize_scalar`, mas mapeia pronomes para ``operator``."""
-    scalar = _normalize_scalar(value)
-    if scalar is None:
-        return None
-    if scalar.lower() in OPERATOR_PRONOUNS:
-        return "operator"
-    return scalar
-
-
-def _canonicalize_intent(value: Any) -> str:
-    """Mapeia ``value`` para um intent canônico (default: ``"INTERACT"``)."""
-    raw = _normalize_scalar(value)
-    if raw is None:
-        return "INTERACT"
-    key = raw.strip().lower().replace("-", "_").replace(" ", "_")
-    if key in ALLOWED_INTENTS or key.upper() in ALLOWED_INTENTS:
-        return key.upper()
-    return _INTENT_ALIASES.get(key, "INTERACT")
-
-
-def _collect_aliased_values(raw: Dict[str, Any]) -> Dict[str, Any]:
-    """Coleta valores de chaves aliadas (ex.: ``object`` -> ``target_object``).
-
-    Mantém a primeira ocorrência não-nula por chave canônica para evitar
-    sobrescrita inconsistente quando o LLM repete a mesma entidade sob nomes
-    diferentes (*Entity Pollution*).
-    """
-    collected: Dict[str, Any] = {}
-    for key, value in raw.items():
-        canonical = _KEY_ALIASES.get(str(key).strip().lower())
-        if canonical is None or canonical in collected:
-            continue
-        if value is not None:
-            collected[canonical] = value
-    return collected
-
-
-def _normalize_to_strict_schema(raw: Any) -> Dict[str, Any]:
-    """Coage qualquer dicionário produzido pelo LLM ao schema estrito.
-
-    O modelo (LoRA fine-tunado) ainda pode produzir variações legadas
-    (``task``, ``parameters``, ``destination_room``, etc.). Esta função
-    garante que o JSON publicado em ``/plano_json`` SEMPRE contenha apenas
-    as 5 chaves do contrato com o orquestrador.
-
-    Args:
-        raw: Objeto decodificado da saída do LLM (idealmente um ``dict``).
-
-    Returns:
-        Dicionário com exatamente as chaves :data:`STRICT_KEYS`.
-    """
-    if not isinstance(raw, dict):
-        return {
-            "intent": "INTERACT",
-            "source_location": None,
-            "destination_location": None,
-            "target_person": None,
-            "target_object": None,
-        }
-
-    # Achata um eventual sub-dict "parameters" no topo, sem sobrescrever
-    # chaves já presentes no nível superior.
-    flat: Dict[str, Any] = dict(raw)
-    nested = raw.get("parameters")
-    if isinstance(nested, dict):
-        for k, v in nested.items():
-            flat.setdefault(k, v)
-
-    aliased = _collect_aliased_values(flat)
-
-    intent_source = (
-        flat.get("intent")
-        or flat.get("task")
-        or flat.get("command")
-        or flat.get("action")
-    )
-
-    return {
-        "intent": _canonicalize_intent(intent_source),
-        "source_location": _normalize_location(aliased.get("source_location")),
-        "destination_location": _normalize_location(
-            aliased.get("destination_location")
-        ),
-        "target_person": _normalize_scalar(aliased.get("target_person")),
-        "target_object": _normalize_scalar(aliased.get("target_object")),
-    }
-
-
-def _extract_json_block(text: str) -> Optional[str]:
-    """Recorta o primeiro objeto JSON balanceado de ``text``.
-
-    Mais robusto que ``raw_decode`` no início do snippet quando o modelo
-    emite caracteres indesejados antes do ``{``.
-
-    Returns:
-        A substring do objeto JSON balanceado, ou ``None`` se nada bater.
-    """
-    start = text.find("{")
-    if start < 0:
-        return None
-    depth = 0
-    in_string = False
-    escape = False
-    for i in range(start, len(text)):
-        ch = text[i]
-        if in_string:
-            if escape:
-                escape = False
-            elif ch == "\\":
-                escape = True
-            elif ch == '"':
-                in_string = False
-            continue
-        if ch == '"':
-            in_string = True
-        elif ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start:i + 1]
-    return None
 
 
 class LaraInterpretationNode(Node):
@@ -353,6 +95,24 @@ class LaraInterpretationNode(Node):
         workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
         self.model_name = str(workspace / "models" / "lara_lora_v2")
         self.get_logger().info(f"LARA: Carregando cérebro de: {self.model_name}")
+
+        self._vocab = load_vocabulary(workspace)
+        data_dir = workspace / "src" / "lara_nlp" / "data"
+        try:
+            ctx = build_competition_context(
+                names_file=str(data_dir / "names" / "names.md"),
+                rooms_file=str(data_dir / "maps" / "room_names.md"),
+                locations_file=str(data_dir / "maps" / "location_names.md"),
+                objects_file=str(data_dir / "objects" / "objects.md"),
+            )
+            set_world_context(build_llm_world_context_text(ctx))
+            self.get_logger().info(
+                "LARA: contexto GPSR injetado no system prompt."
+            )
+        except Exception as exc:
+            self.get_logger().warning(
+                f"LARA: contexto GPSR não carregado: {exc}"
+            )
 
         cuda_available = torch.cuda.is_available()
         self.device = "cuda" if cuda_available else "cpu"
@@ -406,9 +166,7 @@ class LaraInterpretationNode(Node):
         self.get_logger().info(f"Recebido comando: '{msg.data}'")
         trace_id = new_trace_id() if trace_enabled() else None
 
-        full_prompt = (
-            f"{SYSTEM_PROMPT}\n\n### Instrução:\n{msg.data}\n\n### Resposta:\n"
-        )
+        full_prompt = build_prompt(msg.data)
 
         try:
             inputs = self.tokenizer(
@@ -454,20 +212,45 @@ class LaraInterpretationNode(Node):
         json_snippet = ""
         json_block: Optional[str] = None
         try:
-            marker = "### Resposta:\n"
-            start_index = raw_response.find(marker)
-            if start_index >= 0:
-                start_index += len(marker)
-                json_snippet = raw_response[start_index:].strip()
-            else:
-                json_snippet = raw_response.strip()
-
-            json_block = _extract_json_block(json_snippet)
+            json_snippet = split_response(raw_response)
+            json_block = extract_json_block(json_snippet)
             if json_block is None:
                 raise ValueError("Nenhum bloco JSON balanceado na saída do LLM.")
 
             raw_data = json.loads(json_block)
-            strict_plan = _normalize_to_strict_schema(raw_data)
+            strict_plan = to_strict_plan(raw_data)
+
+            if not is_compound_plan(strict_plan):
+                compound = build_compound_plans(
+                    msg.data, classify_intent, self._vocab)
+                if compound is not None:
+                    strict_plan = {
+                        **compound[0],
+                        "plans": compound,
+                    }
+
+            people = self._vocab.get("people", set())
+            if people and not is_compound_plan(strict_plan):
+                fixed = fix_person_location_fields(
+                    {k: strict_plan[k] for k in (
+                        "source_location", "destination_location",
+                        "target_person", "target_object",
+                    )},
+                    people,
+                )
+                for k, v in fixed.items():
+                    strict_plan[k] = v
+
+            intent_llm = strict_plan["intent"]
+            refined, rule = refine_intent(msg.data, intent_llm, strict_plan)
+            strict_plan["intent"] = refined
+            strict_plan["intent_llm_raw"] = intent_llm
+
+            if rule is not None:
+                self.get_logger().info(
+                    f"Refinamento simbólico: {intent_llm} -> {refined} "
+                    f"(regra '{rule}')."
+                )
 
             emit_trace(
                 self,

@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Extração heurística de entidades GPSR e suporte a comandos compostos.
+
+Usado pelo gerador de dataset (supervisão fraca), normalização no
+orquestrador e fallback simbólico quando o LLM omite slots.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from lara_nlp.schema import OPERATOR_TOKEN, to_strict_plan
+
+#: Conectores que separam sub-comandos em instruções GPSR (EN-US).
+_COMPOUND_SPLIT_RE = re.compile(
+    r"\s+(?:and\s+then|then|,?\s*then)\s+",
+    re.IGNORECASE,
+)
+
+_FROM_TO_RE = re.compile(
+    r"\bfrom\s+(?:the\s+)?(.+?)\s+to\s+(?:the\s+)?(.+?)(?:\s*[,.]|$)",
+    re.IGNORECASE,
+)
+
+_IN_AT_RE = re.compile(
+    r"\b(?:in|at)\s+(?:the\s+)?([a-z][a-z0-9\s-]+?)"
+    r"(?=\s+(?:and|then|who|wearing|are|is|with|&|$))",
+    re.IGNORECASE,
+)
+
+_GIVE_TO_RE = re.compile(
+    r"\b(?:give|bring|deliver|hand)\s+(?:it\s+)?to\s+(\w+)",
+    re.IGNORECASE,
+)
+
+_TO_PERSON_IN_RE = re.compile(
+    r"\bto\s+(\w+)\s+in\s+(?:the\s+)?(.+?)(?:\s*[,.]|$)",
+    re.IGNORECASE,
+)
+
+_FOLLOW_PERSON_RE = re.compile(
+    r"\bfollow\s+(\w+)\s+from\b",
+    re.IGNORECASE,
+)
+
+_MEET_IN_RE = re.compile(
+    r"\bmeet\s+(\w+)\s+in\s+(?:the\s+)?(.+?)(?:\s*[,.]|$)",
+    re.IGNORECASE,
+)
+
+_BRING_ME_RE = re.compile(
+    r"\b(?:bring|give)\s+me\s+(?:a|an)?\s*([\w]+)",
+    re.IGNORECASE,
+)
+
+_FROM_SOURCE_RE = re.compile(
+    r"\bfrom\s+(?:the\s+)?(.+?)(?:\s+and|\s+then|\s+to\s+|$)",
+    re.IGNORECASE,
+)
+
+
+def _workspace() -> Path:
+    import os
+    env = os.environ.get("LARA_WORKSPACE", "").strip()
+    if env:
+        return Path(env).resolve()
+    return Path(__file__).resolve().parents[3]
+
+
+def _normalize_match(text: str) -> str:
+    return re.sub(r"[^a-z0-9 ]+", " ", text.lower()).strip()
+
+
+def load_vocabulary(workspace: Optional[Path] = None) -> Dict[str, Set[str]]:
+    """Carrega vocabulário da arena a partir dos Markdown locais."""
+    from robocup_competition_context import build_competition_context
+
+    root = workspace or _workspace()
+    data = root / "src" / "lara_nlp" / "data"
+    ctx = build_competition_context(
+        names_file=str(data / "names" / "names.md"),
+        rooms_file=str(data / "maps" / "room_names.md"),
+        locations_file=str(data / "maps" / "location_names.md"),
+        objects_file=str(data / "objects" / "objects.md"),
+    )
+    people = {_normalize_match(n) for n in ctx.get("names", [])}
+    rooms = {_normalize_match(r) for r in ctx.get("rooms", [])}
+    locations = {_normalize_match(l) for l in ctx.get("locations", [])}
+    objects = {_normalize_match(o) for o in ctx.get("objects", [])}
+    cats_pl = {_normalize_match(c) for c in ctx.get("categories_plural", [])}
+    cats_sg = {_normalize_match(c) for c in ctx.get("categories_singular", [])}
+    categories = cats_pl | cats_sg
+    cats_canonical = {
+        _normalize_match(c): c for c in ctx.get("categories_plural", [])
+    }
+    for c in ctx.get("categories_singular", []):
+        cats_canonical[_normalize_match(c)] = c
+    return {
+        "people": {x for x in people if x},
+        "rooms": {x for x in rooms if x},
+        "locations": {x for x in locations if x},
+        "objects": {x for x in objects if x},
+        "categories": {x for x in categories if x},
+        "people_canonical": {
+            _normalize_match(n): n for n in ctx.get("names", [])
+        },
+        "rooms_canonical": {
+            _normalize_match(r): r for r in ctx.get("rooms", [])
+        },
+        "locations_canonical": {
+            _normalize_match(l): l for l in ctx.get("locations", [])
+        },
+        "objects_canonical": {
+            _normalize_match(o): o for o in ctx.get("objects", [])
+        },
+        "categories_canonical": cats_canonical,
+    }
+
+
+def split_compound_command(command: str) -> List[str]:
+    """Divide um comando composto GPSR em sub-instruções."""
+    parts = _COMPOUND_SPLIT_RE.split(command.strip())
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _find_phrase(text: str, candidates: Dict[str, str]) -> Optional[str]:
+    """Encontra a frase candidata mais longa presente em ``text``."""
+    norm_text = _normalize_match(text)
+    best: Optional[str] = None
+    best_len = 0
+    for norm, canonical in candidates.items():
+        if norm and norm in norm_text and len(norm) > best_len:
+            best = canonical
+            best_len = len(norm)
+    return best
+
+
+def _resolve_location(
+    phrase: str,
+    vocab: Dict[str, Set[str]],
+    canonical_rooms: Dict[str, str],
+    canonical_locations: Dict[str, str],
+) -> Optional[str]:
+    norm = _normalize_match(phrase)
+    if norm in vocab["rooms"]:
+        return canonical_rooms.get(norm, phrase.strip())
+    if norm in vocab["locations"]:
+        return canonical_locations.get(norm, phrase.strip())
+    combined = {**canonical_rooms, **canonical_locations}
+    return _find_phrase(phrase, combined) or phrase.strip()
+
+
+def extract_entities(
+    command: str,
+    vocab: Optional[Dict[str, Set[str]]] = None,
+) -> Dict[str, Optional[str]]:
+    """Extrai slots heurísticos de um comando GPSR em inglês."""
+    if vocab is None:
+        vocab = load_vocabulary()
+
+    rooms_c = vocab.get("rooms_canonical", {})
+    locs_c = vocab.get("locations_canonical", {})
+    objs_c = vocab.get("objects_canonical", {})
+    people_c = vocab.get("people_canonical", {})
+
+    source: Optional[str] = None
+    destination: Optional[str] = None
+    person: Optional[str] = None
+    obj: Optional[str] = None
+
+    m = _FROM_TO_RE.search(command)
+    if m:
+        source = _resolve_location(m.group(1), vocab, rooms_c, locs_c)
+        destination = _resolve_location(m.group(2), vocab, rooms_c, locs_c)
+
+    m = _FOLLOW_PERSON_RE.search(command)
+    if m:
+        norm = _normalize_match(m.group(1))
+        person = people_c.get(norm, m.group(1))
+
+    m = _MEET_IN_RE.search(command)
+    if m:
+        norm = _normalize_match(m.group(1))
+        person = people_c.get(norm, m.group(1))
+        if not source:
+            source = _resolve_location(m.group(2), vocab, rooms_c, locs_c)
+
+    m = _TO_PERSON_IN_RE.search(command)
+    if m:
+        norm = _normalize_match(m.group(1))
+        person = people_c.get(norm, m.group(1))
+        if not destination:
+            destination = _resolve_location(m.group(2), vocab, rooms_c, locs_c)
+
+    m = _GIVE_TO_RE.search(command)
+    if m:
+        norm = _normalize_match(m.group(1))
+        if norm in vocab["people"]:
+            person = people_c.get(norm, m.group(1))
+
+    if not source:
+        m = _FROM_SOURCE_RE.search(command)
+        if m:
+            source = _resolve_location(m.group(1), vocab, rooms_c, locs_c)
+
+    if not source:
+        m = _IN_AT_RE.search(command)
+        if m:
+            source = _resolve_location(m.group(1), vocab, rooms_c, locs_c)
+
+    obj_candidates = {**objs_c}
+    for cat_norm, cat in vocab.get("categories_canonical", {}).items():
+        obj_candidates[cat_norm] = cat
+    found_obj = _find_phrase(command, obj_candidates)
+    if found_obj:
+        obj = found_obj
+
+    m = _BRING_ME_RE.search(command)
+    if m and not obj:
+        word = m.group(1)
+        norm = _normalize_match(word)
+        obj = objs_c.get(norm, word)
+
+    if re.search(r"\b(?:bring|give)\s+me\b", command, re.I):
+        if not destination:
+            destination = OPERATOR_TOKEN
+
+    return {
+        "source_location": source,
+        "destination_location": destination,
+        "target_person": person,
+        "target_object": obj,
+    }
+
+
+def fix_person_location_fields(
+    params: Dict[str, Optional[str]],
+    people: Set[str],
+) -> Dict[str, Optional[str]]:
+    """Move nome de pessoa de ``destination_location`` a ``target_person``."""
+    dest = params.get("destination_location")
+    if not dest or dest == OPERATOR_TOKEN:
+        return params
+    norm = _normalize_match(dest)
+    if norm in people and not params.get("target_person"):
+        params = dict(params)
+        params["target_person"] = params["destination_location"]
+        params["destination_location"] = None
+    return params
+
+
+def build_plan_from_command(
+    command: str,
+    intent: str,
+    vocab: Optional[Dict[str, Set[str]]] = None,
+) -> Dict[str, Any]:
+    """Monta plano estrito combinando intent e extração heurística."""
+    if vocab is None:
+        vocab = load_vocabulary()
+    entities = extract_entities(command, vocab)
+    plan = to_strict_plan({"intent": intent, **entities})
+    people = vocab.get("people", set())
+    fixed = fix_person_location_fields(
+        {k: plan[k] for k in entities},
+        people,
+    )
+    plan.update(fixed)
+    return plan
+
+
+def build_compound_plans(
+    command: str,
+    classify_intent_fn: Any,
+    vocab: Optional[Dict[str, Set[str]]] = None,
+) -> Optional[List[Dict[str, Any]]]:
+    """Gera lista de planos se o comando é composto; ``None`` se simples."""
+    parts = split_compound_command(command)
+    if len(parts) <= 1:
+        return None
+    if vocab is None:
+        vocab = load_vocabulary()
+    plans: List[Dict[str, Any]] = []
+    for part in parts:
+        intent = classify_intent_fn(part)
+        plans.append(build_plan_from_command(part, intent, vocab))
+    return plans
