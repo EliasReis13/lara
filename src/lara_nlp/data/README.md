@@ -1,43 +1,63 @@
 # Dados do pacote `lara_nlp`
 
-## Ficheiros esperados
+## Ficheiros
 
-- `dataset_robocup_novo.jsonl` — bateria grande (historico de avaliacao / treino conforme o teu pipeline).
-- `dataset_validacao.jsonl` — **holdout**: comandos que **nao** devem aparecer no ficheiro de treino usado pelo modelo; usar com o `evaluator_node` para medir desempenho fora do treino.
-- `dataset_robocup_bill.jsonl` — geracao / treino com gabarito YASMIN+BT (quando aplicavel).
-- `dataset_lara.jsonl` — treinamento Unsloth (formato do script de treino).
+| Ficheiro | Papel |
+|---|---|
+| `dataset_validacao.jsonl` | **Holdout com gabarito** (30 comandos, ruído proposital, schema estrito em `output_yasmin`). É a métrica de acurácia da banca. |
+| `comandos_validacao.txt` | Os mesmos 30 comandos na forma limpa, usados pelo `validation_runner`. |
+| `dataset_robocup_novo.jsonl` | Bateria grande (100 comandos) **sem gabarito** — só latência. |
+| `dataset_lara.jsonl` | Dataset de SFT gerado por supervisão fraca, **excluindo** o holdout. |
+| `maps/location_names.md`, `maps/room_names.md` | Vocabulário da arena (cópia local; a KB do orquestrador prefere `CommandGenerator/data/`). |
+| `names/names.md`, `objects/objects.md` | Pessoas e objetos da arena (necessários para KB e extração heurística). |
 
-## Validacao antes de correr o avaliador
+`dataset_robocup_bill.jsonl` é legado (gabarito YASMIN+BT via Gemini) e não é
+usado pelo SFT atual.
 
-Garantir que nenhuma `instruction` de `dataset_validacao.jsonl` esta em `dataset_robocup_novo.jsonl`:
+## Schema do gabarito
+
+Cada linha de `dataset_validacao.jsonl`:
+
+```json
+{
+  "instruction": "Tell me whaat is the thinest snak on the oficce cabnet!!!",
+  "output_yasmin": "{\"intent\": \"REPORT_INFO\", \"source_location\": \"office cabinet\", \"destination_location\": null, \"target_person\": null, \"target_object\": \"snack\"}"
+}
+```
+
+`intent` ∈ `NAVIGATE | BRING | ESCORT | FIND | GRASP | COUNT | ANSWER_QUESTION | REPORT_INFO | INTERACT`.
+
+## Leakage treino vs validação
 
 ```bash
 python3 src/lara_nlp/verificar_validacao_sem_treino.py \
   --validacao src/lara_nlp/data/dataset_validacao.jsonl \
-  --treino src/lara_nlp/data/dataset_robocup_novo.jsonl
+  --treino src/lara_nlp/data/dataset_lara.jsonl
 ```
 
-## Gerar comandos GPSR + JSONL
+Código de saída `0` = nenhuma instrução do holdout aparece no treino.
 
-Na raiz do workspace:
+## Gerar o dataset de treino
+
+```bash
+python3 -m lara_nlp.utils.build_dataset_lara
+```
+
+Lê `dataset_robocup_novo.jsonl`, descarta as instruções do holdout, rotula o
+intent por palavras-chave + refinamento simbólico e grava `dataset_lara.jsonl`.
+
+## Gerar comandos GPSR
 
 ```bash
 python3 src/lara_nlp/gerar_dataset.py
 ```
 
 Por defeito grava `data/comandos_robocup.txt` e `data/dataset_robocup_novo.jsonl`.
+Opções: `-n 30`, `--txt`, `--jsonl`, `--so-txt`, `--so-jsonl`.
 
-Opcoes uteis:
+## Pós-run (CSV do avaliador)
 
-- `-n 30` — quantidade de comandos
-- `--txt comandos_validacao.txt` — nome do `.txt` (relativo a `data/`)
-- `--jsonl dataset_validacao.jsonl` — nome do `.jsonl` (relativo a `data/`)
-- `--so-txt` — apenas gera o `.txt`
-- `--so-jsonl` — apenas converte um `.txt` ja existente para JSONL
+- Resumo numérico: `python3 src/lara_nlp/resumo_avaliacao_csv.py`
+- Gráficos: `python3 src/lara_nlp/analisar_resultados.py`
 
-## Pos-run (CSV do avaliador)
-
-- Resumo numerico: `python3 src/lara_nlp/resumo_avaliacao_csv.py`
-- Graficos: `python3 src/lara_nlp/analisar_resultados.py`
-
-Ver fluxo completo em [README.md](../../../README.md) (secao **Validacao holdout**).
+Fluxo completo em [README.md](../../../README.md).
