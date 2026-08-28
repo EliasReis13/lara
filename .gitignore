@@ -1,14 +1,51 @@
-**/build
-**/install
-**/log
-**/yasmin
-**/.env
+# ROS 2 / colcon
+**/build/
+**/install/
+**/log/
+
+# Clones externos (entrypoint / Dockerfile)
+**/yasmin/
 src/lara_nlp/CommandGenerator/
+
+# Ambiente e IDE
+**/.env
+.env.*
+!.env.example
+.cursor/
+
+# Modelos e pesos (grandes; use models/ com bind mount)
 models/
 *.pt
 *.safetensors
 *.bin
+*.gguf
+model_v1_overfitted/
+**/trainer_state/
+
+# Unsloth / HuggingFace (cache de compilação e treino)
+src/lara_nlp/unsloth_compiled_cache/
+.unsloth/
+.cache/
+**/unsloth_compiled_cache/
+
+# Python
+**/__pycache__/
+**/*.py[cod]
+**/*.pyo
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+*.egg-info/
+.eggs/
+dist/
+*.egg
+
+# Logs locais do pacote
 src/lara_nlp/logs/
-src/lara_nlp/__pycache__/
-src/lara_nlp/lara_nlp/__pycache__/
-.cursor/
+
+# Artefatos de sistema
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
