@@ -20,7 +20,7 @@ INSTRUCTION_MARKER = "### Instrução:"
 RESPONSE_MARKER = "### Resposta:"
 
 SYSTEM_PROMPT = (
-    "Você é o módulo de interpretação semântica do robô LARA. "
+    "Você é o módulo de interpretação semântica do robô BILL. "
     "Converta o comando em linguagem natural num único objeto JSON que obedece "
     "ESTRITAMENTE ao schema abaixo. NÃO escreva nada antes ou depois do JSON.\n"
     "\n"
