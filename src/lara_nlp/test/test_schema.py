@@ -15,14 +15,14 @@
 """Testes do contrato estrito em :mod:`lara_nlp.schema`."""
 from lara_nlp.schema import (
     ALLOWED_INTENTS,
+    canonicalize_intent,
+    coerce_strict_params,
     DEFAULT_INTENT,
+    normalize_location,
+    normalize_scalar,
     NULL_LIKE,
     OPERATOR_TOKEN,
     STRICT_KEYS,
-    canonicalize_intent,
-    coerce_strict_params,
-    normalize_location,
-    normalize_scalar,
     to_strict_plan,
 )
 

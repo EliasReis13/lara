@@ -39,6 +39,7 @@ def test_weak_label_fills_entities():
 
 
 def test_weak_label_reuses_existing_plan():
+    """``weak_label`` preserva entidades de um plano JSON já existente."""
     existing = json.dumps({
         "intent": "GRASP",
         "source_location": "shelf",

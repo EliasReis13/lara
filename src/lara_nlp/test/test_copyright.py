@@ -16,7 +16,7 @@
 import pytest
 
 pytest.importorskip("ament_copyright")
-from ament_copyright.main import main  # noqa: E402
+from ament_copyright.main import main  # noqa: E402,I100
 
 
 @pytest.mark.copyright

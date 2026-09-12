@@ -16,7 +16,7 @@
 import pytest
 
 pytest.importorskip("ament_pep257")
-from ament_pep257.main import main  # noqa: E402
+from ament_pep257.main import main  # noqa: E402,I100
 
 
 @pytest.mark.linter
