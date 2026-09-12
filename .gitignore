@@ -11,7 +11,11 @@ src/lara_nlp/CommandGenerator/
 **/.env
 .env.*
 !.env.example
+.venv/
+venv/
 .cursor/
+.idea/
+.vscode/
 
 # Modelos e pesos (grandes; use models/ com bind mount)
 models/
@@ -39,8 +43,12 @@ src/lara_nlp/unsloth_compiled_cache/
 .eggs/
 dist/
 *.egg
+.coverage
+htmlcov/
+coverage.xml
 
-# Logs locais do pacote
+# Logs
+*.log
 src/lara_nlp/logs/
 
 # Artefatos de sistema
