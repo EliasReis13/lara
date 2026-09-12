@@ -55,7 +55,7 @@ def _insert_generator_path() -> None:
 
 def _build_command_generator():
     """Instancia ``CommandGenerator`` com os Markdown em ``CommandGenerator/data``."""
-    import robocup_competition_context as md
+    from lara_nlp import robocup_competition_context as md
     from robocupathome_generator.gpsr_commands import CommandGenerator
 
     data_dir = DIR_GERADOR / "data"
