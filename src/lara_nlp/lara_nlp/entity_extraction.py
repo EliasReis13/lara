@@ -74,7 +74,7 @@ def _normalize_match(text: str) -> str:
 
 def load_vocabulary(workspace: Optional[Path] = None) -> Dict[str, Set[str]]:
     """Carrega vocabulário da arena a partir dos Markdown locais."""
-    from robocup_competition_context import build_competition_context
+    from lara_nlp.robocup_competition_context import build_competition_context
 
     root = workspace or _workspace()
     data = root / "src" / "lara_nlp" / "data"
