@@ -34,6 +34,7 @@ src/lara_nlp/unsloth_compiled_cache/
 
 # Python
 **/__pycache__/
+**/__pycache__/*.pyc
 **/*.py[cod]
 **/*.pyo
 **/.pytest_cache/
