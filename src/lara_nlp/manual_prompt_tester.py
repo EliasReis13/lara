@@ -1,80 +1,92 @@
-"""Script ROS 2 interativo para publicar comandos em ``/comando_voz`` via terminal.
+"""Script ROS 2 interativo para testar o serviço ``/lara_nlp/interpret``.
 
-Útil para validar o nó de interpretação manualmente. Respostas em
-``/plano_json`` são impressas formatadas em JSON.
+Útil para validar o nó de interpretação manualmente. Cada linha digitada
+vira uma chamada síncrona ao serviço; a resposta ``plan_json`` é impressa
+formatada.
 
-Uso:
-    ros2 run lara_nlp ... (conforme entrypoint configurado no pacote) ou
-    ``python3 manual_prompt_tester.py`` a partir do ambiente com overlay ROS.
+Uso::
+
+    python3 src/lara_nlp/manual_prompt_tester.py
 """
-import threading
+from __future__ import annotations
+
+import json
+
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import String
-import json
+
+from lara_interfaces.srv import InterpretCommand
+
+INTERPRET_SERVICE = "/lara_nlp/interpret"
+_SERVICE_TIMEOUT_S = 30.0
 
 
 class PromptTester(Node):
-    """Nó mínimo: publica texto digitado e exibe o JSON recebido.
-
-    Attributes:
-        publisher_: Publicador em ``/comando_voz``.
-        subscription: Inscrição em ``/plano_json``.
-    """
+    """Nó mínimo: cliente do serviço InterpretCommand."""
 
     def __init__(self) -> None:
         super().__init__('prompt_tester')
-        self.publisher_ = self.create_publisher(String, '/comando_voz', 10)
-        self.subscription = self.create_subscription(
-            String, '/plano_json', self.callback, 10)
-        print("Digite o comando para testar (ou 'sair' para encerrar):")
+        self.client = self.create_client(InterpretCommand, INTERPRET_SERVICE)
+        print(
+            f"Aguardando serviço {INTERPRET_SERVICE}...\n"
+            "Digite o comando para testar (ou 'sair' para encerrar):"
+        )
+        if not self.client.wait_for_service(timeout_sec=60.0):
+            print(f"ERRO: serviço {INTERPRET_SERVICE} indisponível.")
+            raise SystemExit(1)
+        print("Serviço pronto.\n")
 
     def send_prompt(self, text: str) -> None:
-        """Publica ``text`` como comando de voz.
+        """Chama o interpretador e imprime o plano JSON.
 
         Args:
             text: Instrução em linguagem natural.
         """
-        msg = String()
-        msg.data = text
-        self.publisher_.publish(msg)
+        request = InterpretCommand.Request()
+        request.command = text
         print(f"Enviado: {text}")
+        future = self.client.call_async(request)
+        rclpy.spin_until_future_complete(
+            self, future, timeout_sec=_SERVICE_TIMEOUT_S)
 
-    def callback(self, msg: String) -> None:
-        """Imprime o plano recebido (JSON indentado ou texto bruto).
+        if not future.done() or future.result() is None:
+            print("\nTimeout aguardando resposta.\n")
+            return
 
-        Args:
-            msg: Resposta do interpretador.
-        """
+        resp = future.result()
         print("\nResposta:")
-        try:
-            parsed = json.loads(msg.data)
-            print(json.dumps(parsed, indent=4, ensure_ascii=False))
-        except (json.JSONDecodeError, TypeError, ValueError):
-            print(msg.data)
+        if not resp.success:
+            print(resp.error_message or "Falha na interpretação.")
+        else:
+            try:
+                parsed = json.loads(resp.plan_json)
+                print(json.dumps(parsed, indent=4, ensure_ascii=False))
+            except (json.JSONDecodeError, TypeError, ValueError):
+                print(resp.plan_json)
         print("\nPróximo comando:")
 
 
-def _input_loop(node: PromptTester) -> None:
-    """Lê linhas do stdin e envia como prompts até ``sair`` ou shutdown ROS.
-
-    Args:
-        node: Instância de ``PromptTester`` para publicar mensagens.
-    """
-    while rclpy.ok():
-        user_input = input()
-        if user_input.lower() == 'sair':
-            rclpy.shutdown()
-            break
-        node.send_prompt(user_input)
-
-
 def main() -> None:
-    """Inicializa ROS, thread de stdin e ``spin`` principal."""
+    """Loop interativo stdin → serviço InterpretCommand."""
     rclpy.init()
     node = PromptTester()
-    threading.Thread(target=_input_loop, args=(node,), daemon=True).start()
-    rclpy.spin(node)
+    try:
+        while rclpy.ok():
+            try:
+                user_input = input()
+            except EOFError:
+                break
+            if user_input.lower() == 'sair':
+                break
+            if not user_input.strip():
+                continue
+            node.send_prompt(user_input)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

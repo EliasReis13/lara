@@ -8,18 +8,21 @@ import os
 from pathlib import Path
 from unsloth import FastLanguageModel
 
+from lara_nlp.hardware_profile import MAX_SEQ_LENGTH, apply_hardware_limits
+
 def run_benchmark() -> None:
     """Carrega o LoRA, percorre ``test_prompts`` e imprime uma saída por comando.
 
     Cada iteração monta o mesmo template que ``testar_lara`` e faz
     ``generate`` na GPU.
     """
+    apply_hardware_limits()
     workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
     model_path = workspace / "models" / "lara_lora_v2"
 
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name=str(model_path),
-        max_seq_length=2048,
+        max_seq_length=MAX_SEQ_LENGTH,
         load_in_4bit=True,
     )
     FastLanguageModel.for_inference(model)

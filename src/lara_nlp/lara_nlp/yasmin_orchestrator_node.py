@@ -1,29 +1,20 @@
-"""Nó ROS 2 orquestrador: recebe plano JSON da LARA e encadeia estágios E–J.
+"""Nó ROS 2 orquestrador: serviço OrchestrateCommand + side-effect para BT.
 
-Inscrito em ``/plano_json``; publica em ``/plano_execucao_fisica`` quando o
-plano é válido e executável, ou em ``/plano_rejeitado`` quando falha o
-**Validation Gate** (Sprint 2).
+Expõe ``/lara_nlp/orchestrate`` (:class:`lara_interfaces.srv.OrchestrateCommand`).
+O cliente envia ``plan_json``; o nó executa o pipeline E–J e devolve
+``execution_plan`` ou ``rejection_reason``. Em paralelo publica o efeito
+colateral em ``/plano_execucao_fisica`` (sucesso) ou ``/plano_rejeitado``
+(falha do Validation Gate) para o ``behavior_tree_executor``.
 
 Trabalha com o **schema estrito** definido em :mod:`lara_nlp.schema` (chaves
 ``intent``, ``source_location``, ``destination_location``, ``target_person``,
-``target_object``) e despacha a Behavior Tree por *intent* canônico,
-eliminando *Entity Pollution* e *Priority Inversion*.
-
-Cada um dos nove intents canônicos tem exatamente um construtor de BT em
-:mod:`lara_nlp.orchestration`. Os três intents de resposta (``COUNT``,
-``ANSWER_QUESTION``, ``REPORT_INFO``) terminam sempre num nó de fala, de modo
-que o operador receba de volta a informação pedida.
+``target_object``) e despacha a Behavior Tree por *intent* canônico.
 
 Sprint 2 adicionou dois estágios entre F (extração) e I (construção da BT):
 
 * **F.5 — Validation Gate** (HARD): verifica campos obrigatórios por intent.
-  Se faltar um campo crítico, NÃO publica em ``/plano_execucao_fisica`` e
-  emite uma mensagem em ``/plano_rejeitado`` com motivo estruturado.
 * **F.6 — KB Validation** (SOFT): se ``LARA_KB_VALIDATION=true``, confronta
-  entidades (objetos, locais, pessoas) com o vocabulário GPSR carregado de
-  ``$LARA_WORKSPACE/src/lara_nlp/CommandGenerator/data``. Entidades
-  desconhecidas viram itens em ``warnings`` no payload, mas NÃO bloqueiam
-  a execução — o robô pode tentar mesmo assim (variação de digitação).
+  entidades com o vocabulário GPSR.
 
 Com ``LARA_PIPELINE_TRACE=1``, emite JSON em ``/pipeline/trace``.
 """
@@ -31,6 +22,8 @@ from __future__ import annotations
 
 import json
 from typing import Any, Dict, List, Optional, Set
+
+from lara_interfaces.srv import OrchestrateCommand
 
 from lara_nlp.orchestration import (
     KB_VALIDATION_ENABLED,
@@ -52,16 +45,19 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 
+#: Nome do serviço ROS 2 de orquestração.
+ORCHESTRATE_SERVICE = "/lara_nlp/orchestrate"
+
 
 class YasminOrchestrator(Node):
-    """Encadeia parse -> extração -> validation -> KB -> BT -> publicação."""
+    """Encadeia parse -> extração -> validation -> KB -> BT via serviço."""
 
     def __init__(self) -> None:
-        """Cria assinaturas ROS, publishers e tenta carregar o KB GPSR."""
+        """Cria serviço ROS, publishers de side-effect e tenta carregar o KB."""
         super().__init__('yasmin_orchestrator')
-        self.subscription = self.create_subscription(
-            String, '/plano_json', self.listener_callback, 10
-        )
+
+        self._srv = self.create_service(
+            OrchestrateCommand, ORCHESTRATE_SERVICE, self.handle_orchestrate)
         self._pub_exec = self.create_publisher(
             String, '/plano_execucao_fisica', 10)
         self._pub_rejected = self.create_publisher(
@@ -89,18 +85,26 @@ class YasminOrchestrator(Node):
             )
 
         self.get_logger().info(
-            'Orquestrador YASMIN iniciado. Aguardando planos em /plano_json...'
+            f'Orquestrador YASMIN iniciado. Serviço {ORCHESTRATE_SERVICE} ativo.'
         )
 
-    def listener_callback(self, msg: String) -> None:
-        """Pipeline E–J com rastreio opcional."""
+    def handle_orchestrate(
+        self,
+        request: OrchestrateCommand.Request,
+        response: OrchestrateCommand.Response,
+    ) -> OrchestrateCommand.Response:
+        """Pipeline E–J com rastreio opcional; preenche a resposta do serviço."""
         trace_id = new_trace_id() if trace_enabled() else None
+        response.execution_plan = ""
+        response.success = False
+        response.rejection_reason = ""
+
         try:
-            plan, err = _stage_e_parse(msg.data)
+            plan, err = _stage_e_parse(request.plan_json)
             emit_trace(
                 self,
                 'E_parse_plano',
-                entrada=msg.data,
+                entrada=request.plan_json,
                 saida=plan if plan is not None else err,
                 ok=plan is not None,
                 trace_id=trace_id,
@@ -108,7 +112,8 @@ class YasminOrchestrator(Node):
             if err or plan is None:
                 self.get_logger().error(
                     f'JSON inválido no Orquestrador: {err}')
-                return
+                response.rejection_reason = f'invalid_json: {err}'
+                return response
 
             f_out = _stage_f_extract(plan, self._kb)
             emit_trace(
@@ -141,9 +146,11 @@ class YasminOrchestrator(Node):
                 trace_id=trace_id,
             )
             if violations:
-                self._publish_rejection(
+                rejection_payload = self._publish_rejection(
                     plan, f_out, violations, trace_id)
-                return
+                response.rejection_reason = json.dumps(
+                    rejection_payload, ensure_ascii=False)
+                return response
 
             kb_warnings = _validate_kb(f_out['parameters'], self._kb)
             semantic_warnings = _validate_semantic(
@@ -208,11 +215,15 @@ class YasminOrchestrator(Node):
             out.data = json.dumps(final_payload, ensure_ascii=False)
             self._pub_exec.publish(out)
 
+            response.execution_plan = out.data
+            response.success = True
+            response.rejection_reason = ""
+
             emit_trace(
                 self,
                 'J_plano_execucao_fisica',
                 entrada=final_payload,
-                saida='published /plano_execucao_fisica',
+                saida=f'published /plano_execucao_fisica + responded {ORCHESTRATE_SERVICE}',
                 ok=True,
                 trace_id=trace_id,
             )
@@ -230,12 +241,15 @@ class YasminOrchestrator(Node):
             emit_trace(
                 self,
                 'E_J_pipeline',
-                entrada=msg.data,
+                entrada=request.plan_json,
                 saida=str(e),
                 ok=False,
                 trace_id=trace_id,
             )
             self.get_logger().error(f'Erro no Orquestrador: {e}')
+            response.rejection_reason = str(e)
+
+        return response
 
     def _publish_rejection(
         self,
@@ -243,8 +257,8 @@ class YasminOrchestrator(Node):
         f_out: Dict[str, Any],
         violations: List[Dict[str, Any]],
         trace_id: Optional[str],
-    ) -> None:
-        """Emite plano rejeitado em ``/plano_rejeitado`` e traceia o evento.
+    ) -> Dict[str, Any]:
+        """Emite plano rejeitado em ``/plano_rejeitado`` e devolve o payload.
 
         O payload contém o plano original, o intent canônico extraído e o
         detalhamento das violações de completude — material suficiente para
@@ -277,6 +291,7 @@ class YasminOrchestrator(Node):
         self.get_logger().warning(
             f"Plano REJEITADO (intent={f_out['intent']}): {missing_summary}."
         )
+        return rejection_payload
 
     def _dispatch_routine(
         self, routine: str, params: Dict[str, Any], intent: str
@@ -327,3 +342,7 @@ def main() -> None:
     finally:
         node.destroy_node()
         rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

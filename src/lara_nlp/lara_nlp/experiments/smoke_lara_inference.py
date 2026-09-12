@@ -5,6 +5,8 @@ pesos segue ``LARA_WORKSPACE/models/lara_lora_v2``.
 
 Environment:
     LARA_WORKSPACE: Raiz do workspace (default ``/root/lara``).
+    LARA_MAX_SEQ_LENGTH / LARA_GPU_MEM_FRACTION / LARA_CPU_THREADS:
+        ver :mod:`lara_nlp.hardware_profile`.
 
 Requires:
     GPU com ``cuda`` para ``tokenizer``/``generate``.
@@ -15,10 +17,14 @@ from unsloth import FastLanguageModel
 import os
 from pathlib import Path
 
+from lara_nlp.hardware_profile import MAX_SEQ_LENGTH, apply_hardware_limits
+
+apply_hardware_limits()
+
 # 1. Configuração do Modelo (Apontando para o seu checkpoint)
 model, tokenizer = FastLanguageModel.from_pretrained(
     model_name = str(Path(os.environ.get("LARA_WORKSPACE", "/root/lara")) / "models" / "lara_lora_v2"),
-    max_seq_length = 2048,
+    max_seq_length = MAX_SEQ_LENGTH,
     load_in_4bit = True,
 )
 FastLanguageModel.for_inference(model)

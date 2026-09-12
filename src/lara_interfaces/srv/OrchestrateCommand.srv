@@ -1,0 +1,5 @@
+string plan_json
+---
+string execution_plan
+bool success
+string rejection_reason

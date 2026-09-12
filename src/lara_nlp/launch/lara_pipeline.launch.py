@@ -5,6 +5,10 @@ Sobe os três nós em ordem, com ``respawn=True`` para resiliência em arena
 Expõe argumentos de linha de comando para tunar latência da BT, timeout de
 missão, modo *preempt* e tamanho máximo do JSON do LLM sem editar código.
 
+A comunicação NLP usa serviços ROS 2 (``/lara_nlp/interpret`` e
+``/lara_nlp/orchestrate``); o executor de BT continua a consumir o tópico
+``/plano_execucao_fisica`` (side-effect do orquestrador).
+
 Uso típico::
 
     ros2 launch lara_nlp lara_pipeline.launch.py
@@ -53,16 +57,6 @@ def generate_launch_description() -> LaunchDescription:
         'pipeline_trace',
         default_value='0',
         description='Se "1", ativa rastreio estruturado em /pipeline/trace.',
-    )
-    arg_warmup = DeclareLaunchArgument(
-        'orchestrator_warmup_s',
-        default_value='5.0',
-        description='Atraso antes de iniciar o orquestrador (s).',
-    )
-    arg_bt_warmup = DeclareLaunchArgument(
-        'bt_warmup_s',
-        default_value='7.0',
-        description='Atraso antes de iniciar o executor de BT (s).',
     )
     arg_kb_validation = DeclareLaunchArgument(
         'kb_validation',
@@ -131,10 +125,8 @@ def generate_launch_description() -> LaunchDescription:
         arg_preempt,
         arg_log_level,
         arg_trace,
-        arg_warmup,
-        arg_bt_warmup,
         arg_kb_validation,
-        LogInfo(msg='[lara_pipeline] subindo: interpretation -> orchestrator -> bt_executor'),
+        LogInfo(msg='[lara_pipeline] serviços: /lara_nlp/interpret + /lara_nlp/orchestrate'),
         node_interpretation,
         node_orchestrator,
         node_bt_executor,

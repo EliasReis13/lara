@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Nó ROS 2 que interpreta comandos em linguagem natural e publica um plano JSON.
+"""Nó ROS 2 que interpreta comandos em linguagem natural via serviço.
 
-Carrega o modelo LARA (Unsloth / Llama fine-tunado) a partir do workspace,
-escuta ``/comando_voz`` e publica em ``/plano_json`` um objeto JSON que obedece
-ao **schema estrito** consumido pelo ``yasmin_orchestrator_node``:
+Carrega o modelo LARA (Unsloth / Phi-3.5-mini fine-tunado) a partir do workspace
+e expõe o serviço ``/lara_nlp/interpret`` (:class:`lara_interfaces.srv.InterpretCommand`).
+O cliente envia ``command`` e recebe ``plan_json`` (schema estrito) ou
+``error_message`` em caso de falha.
+
+O plano JSON obedece ao schema consumido pelo ``yasmin_orchestrator_node``:
 
 .. code-block:: json
 
@@ -17,8 +20,7 @@ ao **schema estrito** consumido pelo ``yasmin_orchestrator_node``:
 
 Onde ``intent`` pertence ao conjunto fechado definido em
 :mod:`lara_nlp.schema` e cada chave de entidade é uma string ou ``null``
-(nunca omitida). Esta normalização elimina *Entity Pollution* e
-*Priority Inversion* na geração da Behavior Tree.
+(nunca omitida).
 
 O intent emitido pelo LLM passa ainda por :mod:`lara_nlp.intent_refinement`,
 que o especializa a partir de evidência lexical do comando original. O valor
@@ -28,10 +30,13 @@ Environment:
     LARA_WORKSPACE: Raiz do workspace (default: ``/root/lara``). Pesos em
         ``{LARA_WORKSPACE}/models/lara_lora_v2``.
     LARA_MAX_NEW_TOKENS: Teto de tokens gerados por inferência (default 160).
+    LARA_MAX_SEQ_LENGTH / LARA_GPU_MEM_FRACTION / LARA_CPU_THREADS:
+        Perfil de hardware do G15 (ver :mod:`lara_nlp.hardware_profile`).
 
 Requires:
-    GPU CUDA recomendada (auto-fallback para CPU se ``torch.cuda.is_available()``
-    for falso ou se a transferência para CUDA falhar em runtime).
+    GPU CUDA recomendada — RTX 3050 6 GB partilhada com navegação/visão/
+    manipulação/TTS/STT. Auto-fallback para CPU se CUDA indisponível ou
+    se ocorrer OOM na GPU (rede de segurança).
 """
 from __future__ import annotations
 
@@ -46,13 +51,14 @@ import rclpy
 import torch
 from rclpy.node import Node
 
-from std_msgs.msg import String
+from lara_interfaces.srv import InterpretCommand
 
 from lara_nlp.entity_extraction import (
     build_compound_plans,
     fix_person_location_fields,
     load_vocabulary,
 )
+from lara_nlp.hardware_profile import MAX_SEQ_LENGTH, apply_hardware_limits
 from lara_nlp.intent_refinement import refine_intent
 from lara_nlp.pipeline_trace import emit_trace, new_trace_id, trace_enabled
 from lara_nlp.prompt import build_prompt, extract_json_block, set_world_context, split_response
@@ -77,20 +83,25 @@ logging.getLogger("transformers.modeling_attn_mask_utils").setLevel(logging.ERRO
 #: folga e corta a latência dos casos patológicos pela metade (vs 512).
 LARA_MAX_NEW_TOKENS = int(os.environ.get("LARA_MAX_NEW_TOKENS", "160"))
 
+#: Nome do serviço ROS 2 de interpretação.
+INTERPRET_SERVICE = "/lara_nlp/interpret"
+
 
 class LaraInterpretationNode(Node):
-    """Nó de inferência: LLM local + publicação do plano estruturado.
+    """Nó de inferência: LLM local + servidor de serviço InterpretCommand.
 
     Attributes:
         model_name: Caminho do diretório de pesos do modelo.
         model: Modelo carregado pelo Unsloth.
         tokenizer: Tokenizer associado ao modelo.
-        subscription: Inscrição em ``/comando_voz`` (std_msgs/String).
-        publisher_: Publicador em ``/plano_json`` (std_msgs/String, payload JSON).
+        _srv: Servidor do serviço ``/lara_nlp/interpret``.
     """
 
     def __init__(self) -> None:
         super().__init__('lara_interpretation_node')
+
+        # Orçamento de VRAM/CPU do G15 (partilhado com visão/nav/TTS/STT).
+        apply_hardware_limits()
 
         workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
         self.model_name = str(workspace / "models" / "lara_lora_v2")
@@ -130,7 +141,7 @@ class LaraInterpretationNode(Node):
         try:
             self.model, self.tokenizer = FastLanguageModel.from_pretrained(
                 model_name=self.model_name,
-                max_seq_length=2048,
+                max_seq_length=MAX_SEQ_LENGTH,
                 load_in_4bit=cuda_available,
             )
             FastLanguageModel.for_inference(self.model)
@@ -145,28 +156,36 @@ class LaraInterpretationNode(Node):
 
         self.get_logger().info(
             f"LARA: Cérebro carregado em '{self.device}'. "
+            f"max_seq_length={MAX_SEQ_LENGTH}, "
             f"max_new_tokens={LARA_MAX_NEW_TOKENS}. Pronto para inferência!"
         )
 
-        self.subscription = self.create_subscription(
-            String, '/comando_voz', self.listener_callback, 10)
+        self._srv = self.create_service(
+            InterpretCommand, INTERPRET_SERVICE, self.handle_interpret)
+        self.get_logger().info(
+            f"LARA: serviço {INTERPRET_SERVICE} ativo (cliente/servidor)."
+        )
 
-        self.publisher_ = self.create_publisher(String, '/plano_json', 10)
-
-    def listener_callback(self, msg: String) -> None:
-        """Gera JSON normalizado a partir do texto recebido e publica.
+    def handle_interpret(
+        self,
+        request: InterpretCommand.Request,
+        response: InterpretCommand.Response,
+    ) -> InterpretCommand.Response:
+        """Interpreta ``request.command`` e preenche a resposta do serviço.
 
         Args:
-            msg: Mensagem ROS com o comando em ``msg.data``.
+            request: Pedido com o comando em linguagem natural.
+            response: Resposta a preencher (``plan_json`` / ``success`` /
+                ``error_message``).
 
-        Note:
-            Mesmo quando o LLM emite chaves legadas, a saída publicada em
-            ``/plano_json`` segue rigorosamente o schema estrito.
+        Returns:
+            A mesma ``response`` preenchida.
         """
-        self.get_logger().info(f"Recebido comando: '{msg.data}'")
+        command = request.command
+        self.get_logger().info(f"Recebido comando (serviço): '{command}'")
         trace_id = new_trace_id() if trace_enabled() else None
 
-        full_prompt = build_prompt(msg.data)
+        full_prompt = build_prompt(command)
 
         try:
             inputs = self.tokenizer(
@@ -203,7 +222,7 @@ class LaraInterpretationNode(Node):
         emit_trace(
             self,
             "B_LLM",
-            entrada=msg.data,
+            entrada=command,
             saida=raw_response,
             ok=True,
             trace_id=trace_id,
@@ -222,7 +241,7 @@ class LaraInterpretationNode(Node):
 
             if not is_compound_plan(strict_plan):
                 compound = build_compound_plans(
-                    msg.data, classify_intent, self._vocab)
+                    command, classify_intent, self._vocab)
                 if compound is not None:
                     strict_plan = {
                         **compound[0],
@@ -242,7 +261,7 @@ class LaraInterpretationNode(Node):
                     strict_plan[k] = v
 
             intent_llm = strict_plan["intent"]
-            refined, rule = refine_intent(msg.data, intent_llm, strict_plan)
+            refined, rule = refine_intent(command, intent_llm, strict_plan)
             strict_plan["intent"] = refined
             strict_plan["intent_llm_raw"] = intent_llm
 
@@ -261,21 +280,22 @@ class LaraInterpretationNode(Node):
                 trace_id=trace_id,
             )
 
-            out_msg = String()
-            out_msg.data = json.dumps(strict_plan, ensure_ascii=False)
-            self.publisher_.publish(out_msg)
+            plan_str = json.dumps(strict_plan, ensure_ascii=False)
+            response.plan_json = plan_str
+            response.success = True
+            response.error_message = ""
 
             emit_trace(
                 self,
                 "D_plano_json",
-                entrada=out_msg.data,
-                saida="published /plano_json",
+                entrada=plan_str,
+                saida=f"responded {INTERPRET_SERVICE}",
                 ok=True,
                 trace_id=trace_id,
             )
 
             self.get_logger().info(
-                f"Plano estrito publicado (intent={strict_plan['intent']})."
+                f"Plano estrito respondido (intent={strict_plan['intent']})."
             )
 
         except Exception as e:
@@ -289,6 +309,11 @@ class LaraInterpretationNode(Node):
                 trace_id=trace_id,
             )
             self.get_logger().error(f"Falha no Grounding: {e}")
+            response.plan_json = ""
+            response.success = False
+            response.error_message = str(e)
+
+        return response
 
 
 def main(args: Optional[list] = None) -> None:

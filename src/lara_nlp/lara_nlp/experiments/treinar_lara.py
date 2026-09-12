@@ -5,6 +5,10 @@ Lê ``dataset_lara.jsonl`` (colunas ``instruction`` e ``output_yasmin``),
 monta cada exemplo com :func:`lara_nlp.prompt.build_prompt` — o **mesmo**
 formato usado na inferência — e executa ``SFTTrainer`` com LoRA 4-bit.
 
+Calibrado para o Dell G15 do robô BILL (RTX 3050 6 GB partilhada com
+navegação/visão/manipulação/TTS/STT): LoRA ``r=8``, ``max_seq_length``
+via :mod:`lara_nlp.hardware_profile`, ``dataset_num_proc=1``.
+
 Ao contrário da versão anterior, este módulo **não** dispara o treino no
 ``import``: o ponto de entrada é :func:`main`, protegido por
 ``if __name__ == "__main__"``. A coluna ``output_bt`` deixou de ser
@@ -19,10 +23,12 @@ Uso::
 
 Environment:
     LARA_WORKSPACE: Raiz do workspace (default ``/root/lara``).
+    LARA_MAX_SEQ_LENGTH / LARA_GPU_MEM_FRACTION / LARA_CPU_THREADS /
+    LARA_LORA_R: ver :mod:`lara_nlp.hardware_profile`.
 
 Requires:
-    GPU NVIDIA com CUDA; VRAM compatível com ``load_in_4bit`` e batch 1.
-    O dataset deve existir — gere-o antes com
+    GPU NVIDIA com CUDA; VRAM compatível com ``load_in_4bit`` e batch 1
+    (perfil G15: RTX 3050 6 GB). O dataset deve existir — gere-o antes com
     ``python3 -m lara_nlp.utils.build_dataset_lara``.
 """
 from __future__ import annotations
@@ -34,6 +40,13 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence
 
+from lara_nlp.hardware_profile import (
+    BASE_MODEL,
+    LORA_R,
+    MAX_SEQ_LENGTH,
+    apply_hardware_limits,
+)
+
 
 def _workspace() -> Path:
     """Raiz do workspace: env ``LARA_WORKSPACE`` ou ``/root/lara``."""
@@ -44,7 +57,7 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     """Interpreta argumentos de linha de comando do treino."""
     workspace = _workspace()
     parser = argparse.ArgumentParser(
-        description="SFT LoRA do interpretador LARA (Unsloth + TRL).",
+        description="SFT LoRA do interpretador LARA (Unsloth + TRL, perfil G15).",
     )
     parser.add_argument(
         "--dataset",
@@ -60,8 +73,8 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--base-model",
-        default="unsloth/Phi-3.5-mini-instruct",
-        help="Checkpoint HuggingFace de partida.",
+        default=BASE_MODEL,
+        help="Checkpoint HuggingFace de partida (default Phi-3.5-mini).",
     )
     parser.add_argument(
         "--max-steps",
@@ -72,8 +85,14 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--max-seq-length",
         type=int,
-        default=1024,
-        help="Comprimento máximo de sequência.",
+        default=MAX_SEQ_LENGTH,
+        help=f"Comprimento máximo de sequência (default {MAX_SEQ_LENGTH}, perfil G15).",
+    )
+    parser.add_argument(
+        "--lora-r",
+        type=int,
+        default=LORA_R,
+        help=f"Rank LoRA (default {LORA_R}; alpha = 2*r). Perfil G15 6 GB VRAM.",
     )
     return parser.parse_args(argv)
 
@@ -132,7 +151,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     """Carrega o dataset, treina o LoRA e grava o adaptador.
 
     Returns:
-        ``0`` em sucesso, ``2`` se o dataset não existir.
+        ``0`` em sucesso, ``2`` se o dataset não existir, ``3`` em OOM GPU.
     """
     args = _parse_args(argv)
     dataset_path = args.dataset.resolve()
@@ -145,6 +164,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         return 2
 
+    # Orçamento de VRAM/CPU do G15 antes de carregar o modelo.
+    apply_hardware_limits()
+
     import torch
     from datasets import load_dataset
     from transformers import TrainingArguments
@@ -154,6 +176,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     torch.cuda.empty_cache()
 
     max_seq_length = args.max_seq_length
+    lora_r = args.lora_r
+    lora_alpha = 2 * lora_r
+
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name=args.base_model,
         max_seq_length=max_seq_length,
@@ -162,12 +187,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     model = FastLanguageModel.get_peft_model(
         model,
-        r=16,
+        r=lora_r,
         target_modules=[
             "q_proj", "k_proj", "v_proj", "o_proj",
             "gate_proj", "up_proj", "down_proj",
         ],
-        lora_alpha=16,
+        lora_alpha=lora_alpha,
         lora_dropout=0,
         bias="none",
         use_gradient_checkpointing="unsloth",
@@ -182,7 +207,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         train_dataset=dataset,
         dataset_text_field="text",
         max_seq_length=max_seq_length,
-        dataset_num_proc=2,
+        # 1 processo: evita competir pela CPU do i5 com outros nós ROS.
+        dataset_num_proc=1,
         packing=False,
         args=TrainingArguments(
             per_device_train_batch_size=1,
@@ -202,13 +228,29 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
 
     print("\n" + "=" * 40)
-    print(" Treinando...")
+    print(" Treinando (perfil G15 / RTX 3050 6 GB)...")
+    print(f" max_seq_length={max_seq_length}, lora_r={lora_r}, "
+          f"lora_alpha={lora_alpha}")
     if torch.cuda.is_available():
-        print(f"Usando: {torch.cuda.get_device_name(0)}")
+        print(f" GPU: {torch.cuda.get_device_name(0)}")
     print("=" * 40)
 
     inicio = time.time()
-    stats = trainer.train()
+    try:
+        stats = trainer.train()
+    except torch.cuda.OutOfMemoryError:
+        torch.cuda.empty_cache()
+        print(
+            "\nErro: OOM na GPU durante o treino.\n"
+            "Sugestões (perfil G15 / 6 GB VRAM partilhada):\n"
+            "  - reduzir --max-seq-length (ex.: 1024)\n"
+            "  - reduzir --lora-r (ex.: 4)\n"
+            "  - libertar VRAM de visão/STT e voltar a tentar\n"
+            "  - baixar LARA_GPU_MEM_FRACTION só se estiver a treinar "
+            "sem os outros nós",
+            file=sys.stderr,
+        )
+        return 3
     decorrido = time.time() - inicio
 
     output_dir = args.output

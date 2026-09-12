@@ -14,6 +14,7 @@ python3 -m lara_nlp.experiments.treinar_lara \
   --dataset src/lara_nlp/data/dataset_lara.jsonl \
   --output models/lara_lora_v3 \
   --max-steps 120
+# Defaults G15: max_seq_length=1536, lora_r=8 (LARA_GPU_MEM_FRACTION=0.45)
 
 # Reavaliar holdout
 export LARA_EVAL_DATASET=dataset_validacao.jsonl

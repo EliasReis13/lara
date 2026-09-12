@@ -6,6 +6,8 @@ import time
 from pathlib import Path
 from unsloth import FastLanguageModel
 
+from lara_nlp.hardware_profile import MAX_SEQ_LENGTH, apply_hardware_limits
+
 workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
 command_generator_src = workspace / "src" / "lara_nlp" / "CommandGenerator" / "src"
 
@@ -87,9 +89,10 @@ def gerar_behavior_tree(plano_json, kb_ok):
     # Fallback rigoroso
     else: return f"Sequence [ UNMAPPED_ACTION({task}) ]"
 
+apply_hardware_limits()
 print("\n[INFO] Carregando o modelo LARA via Unsloth...")
 model, tokenizer = FastLanguageModel.from_pretrained(
-    model_name = MODEL_PATH, max_seq_length = 2048, dtype = None, load_in_4bit = True,
+    model_name = MODEL_PATH, max_seq_length = MAX_SEQ_LENGTH, dtype = None, load_in_4bit = True,
 )
 FastLanguageModel.for_inference(model)
 print("[INFO] Modelo pronto para inferência!\n")

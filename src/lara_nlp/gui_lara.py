@@ -1,101 +1,113 @@
 """Interface Gradio para enviar comandos à LARA e visualizar o plano JSON.
 
-Inicia ROS 2, cria um nó leve que publica em ``/comando_voz`` e exibe a última
-mensagem recebida em ``/plano_json``. A UI escuta em ``0.0.0.0:7860``.
+Inicia ROS 2, cria um nó leve que chama o serviço ``/lara_nlp/interpret`` e
+exibe o ``plan_json`` na UI. A UI escuta em ``0.0.0.0:7860``.
 
 Requires:
     Pacotes ROS do workspace e nó de interpretação em execução para respostas
     úteis.
 """
+from __future__ import annotations
+
 import json
 import threading
-import time
 
 import gradio as gr
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import String
+
+from lara_interfaces.srv import InterpretCommand
+
+INTERPRET_SERVICE = "/lara_nlp/interpret"
+#: Timeout por chamada de serviço na UI (s).
+_GUI_SERVICE_TIMEOUT_S = 30.0
 
 
 class LaraGUI(Node):
-    """Nó ROS + estado da última resposta para consumo pela UI Gradio.
+    """Nó ROS + cliente InterpretCommand para consumo pela UI Gradio.
 
     Attributes:
-        publisher_: Publicador em ``/comando_voz``.
-        subscription: Inscrição em ``/plano_json``.
+        client: Cliente do serviço ``/lara_nlp/interpret``.
         last_response: Texto ou JSON formatado mostrado no painel.
     """
 
     def __init__(self) -> None:
         super().__init__('lara_gui')
-        self.publisher_ = self.create_publisher(String, '/comando_voz', 10)
-        self.subscription = self.create_subscription(
-            String, '/plano_json', self.callback, 10)
-
+        self.client = self.create_client(InterpretCommand, INTERPRET_SERVICE)
         self.last_response = "Aguardando processamento..."
-
-    def callback(self, msg: String) -> None:
-        """Atualiza ``last_response`` com JSON indentado ou texto bruto.
-
-        Args:
-            msg: Plano retornado pelo interpretador.
-        """
-        try:
-            parsed = json.loads(msg.data)
-            self.last_response = json.dumps(
-                parsed, indent=4, ensure_ascii=False)
-        except (json.JSONDecodeError, TypeError, ValueError):
-            self.last_response = msg.data
+        self._lock = threading.Lock()
 
     def send_to_lara(self, text: str) -> str:
-        """Publica o comando e retorna mensagem de confirmação para a UI.
+        """Chama o serviço de interpretação e atualiza ``last_response``.
 
         Args:
             text: Comando em linguagem natural (não vazio após strip).
 
         Returns:
-            Texto de status para o componente Gradio ou aviso se vazio.
+            Plano JSON formatado, mensagem de erro ou aviso se vazio.
         """
         if not text.strip():
             return "Por favor, digite um comando."
 
-        msg = String()
-        msg.data = text
-        self.publisher_.publish(msg)
-        return f"Enviado: {text}\n\nProcessando..."
+        if not self.client.wait_for_service(timeout_sec=5.0):
+            msg = (
+                f"Serviço {INTERPRET_SERVICE} indisponível. "
+                "Confirme que o interpretation_node está a correr."
+            )
+            with self._lock:
+                self.last_response = msg
+            return msg
+
+        request = InterpretCommand.Request()
+        request.command = text
+        future = self.client.call_async(request)
+        rclpy.spin_until_future_complete(
+            self, future, timeout_sec=_GUI_SERVICE_TIMEOUT_S)
+
+        if not future.done() or future.result() is None:
+            msg = "Timeout aguardando resposta do interpretador."
+            with self._lock:
+                self.last_response = msg
+            return msg
+
+        resp = future.result()
+        if not resp.success:
+            msg = resp.error_message or "Falha na interpretação."
+            with self._lock:
+                self.last_response = msg
+            return msg
+
+        try:
+            parsed = json.loads(resp.plan_json)
+            formatted = json.dumps(parsed, indent=4, ensure_ascii=False)
+        except (json.JSONDecodeError, TypeError, ValueError):
+            formatted = resp.plan_json
+
+        with self._lock:
+            self.last_response = formatted
+        return formatted
 
 
 def launch_gradio() -> None:
-    """Sobe o nó ROS em thread daemon e bloqueia em ``gr.Blocks.launch``."""
+    """Sobe o nó ROS e bloqueia em ``gr.Blocks.launch``."""
     lara_node = LaraGUI()
 
-    thread = threading.Thread(
-        target=rclpy.spin, args=(lara_node,), daemon=True)
-    thread.start()
-
     def chat_interface(prompt: str) -> str:
-        """Envia ``prompt`` à LARA e faz polling até resposta ou ~10 s.
+        """Envia ``prompt`` à LARA via serviço e devolve o plano.
 
         Args:
             prompt: Texto digitado na UI.
 
         Returns:
-            Plano JSON formatado ou mensagem de espera / último estado.
+            Plano JSON formatado ou mensagem de erro.
         """
-        lara_node.last_response = "Aguardando processamento..."
-
-        lara_node.send_to_lara(prompt)
-
-        for _ in range(100):
-            if lara_node.last_response != "Aguardando processamento...":
-                break
-            time.sleep(0.1)
-
-        return lara_node.last_response
+        return lara_node.send_to_lara(prompt)
 
     with gr.Blocks(title="LARA: Language-to-Action Robotic Architecture") as demo:
         gr.Markdown("# LARA: Language-to-Action Robotic Architecture")
-        gr.Markdown("Digite um comando para que o robô gere o plano de ação.")
+        gr.Markdown(
+            "Digite um comando para que o robô gere o plano de ação "
+            "(serviço `/lara_nlp/interpret`).")
 
         with gr.Row():
             with gr.Column():
@@ -115,4 +127,8 @@ def launch_gradio() -> None:
 
 if __name__ == "__main__":
     rclpy.init()
-    launch_gradio()
+    try:
+        launch_gradio()
+    finally:
+        if rclpy.ok():
+            rclpy.shutdown()

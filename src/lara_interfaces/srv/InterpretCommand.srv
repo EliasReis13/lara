@@ -1,0 +1,5 @@
+string command
+---
+string plan_json
+bool success
+string error_message

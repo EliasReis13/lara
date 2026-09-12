@@ -1,14 +1,13 @@
 """Nó ROS 2 que executa bateria de testes contra o interpretador LARA.
 
-Lê um dataset JSONL, publica cada instrução em ``/comando_voz``, aguarda
-``/plano_json`` (ou timeout), pontua a resposta contra o gabarito e grava as
-métricas em CSV.
+Lê um dataset JSONL, chama o serviço ``/lara_nlp/interpret`` para cada
+instrução, pontua a resposta contra o gabarito e grava as métricas em CSV.
 
 A pontuação é feita por :mod:`lara_nlp.metrics` campo a campo (intent + as
 quatro entidades), em duas leituras: *estrita* e *tolerante* a ruído de
 digitação. Além disso, o CSV registra a **ablação** da camada de refinamento
 simbólico, comparando o intent bruto do LLM (``intent_llm_raw``) com o intent
-final publicado — é isso que quantifica quanto
+final — é isso que quantifica quanto
 :mod:`lara_nlp.intent_refinement` contribui para a acurácia.
 
 Environment:
@@ -21,15 +20,19 @@ Environment:
         ``resultados_tcc_lara.csv``).
     LARA_EVAL_TIMEOUT_S: Tempo máximo de espera por resposta (default 20).
 """
-import rclpy
-from rclpy.node import Node
-from std_msgs.msg import String
-import json
-import time
+from __future__ import annotations
+
 import csv
+import json
 import os
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+import rclpy
+from rclpy.node import Node
+
+from lara_interfaces.srv import InterpretCommand
 
 from lara_nlp.metrics import aggregate, score_plan
 
@@ -40,6 +43,8 @@ ResultRow = Dict[str, Any]
 _DEFAULT_EVAL_DATASET = "dataset_validacao.jsonl"
 _DEFAULT_EVAL_CSV_VALIDACAO = "resultados_validacao.csv"
 _DEFAULT_EVAL_CSV_TREINO = "resultados_tcc_lara.csv"
+
+INTERPRET_SERVICE = "/lara_nlp/interpret"
 
 #: Ordem das colunas do CSV. As seis primeiras são consumidas por
 #: ``resumo_avaliacao_csv.py`` e ``analisar_resultados.py``; as demais são as
@@ -104,8 +109,7 @@ def _match_gabarito_score(
 
     Returns:
         ``-1`` se não houver gabarito útil; ``1`` se o intent coincidir;
-        ``0`` caso contrário. ``-2`` fica reservado para timeout, registado
-        diretamente em :meth:`LaraEvaluator.on_timeout`.
+        ``0`` caso contrário. ``-2`` fica reservado para timeout.
     """
     if not expected or not expected.get("intent"):
         return -1
@@ -127,22 +131,15 @@ def _blank_metrics() -> Dict[str, Any]:
 
 
 class LaraEvaluator(Node):
-    """Avaliador automático: envia comandos do dataset e pontua as respostas.
+    """Avaliador automático via cliente do serviço InterpretCommand.
 
     Attributes:
         dataset_path: Caminho absoluto do arquivo JSONL de testes.
         output_csv: Caminho absoluto do CSV de resultados.
-        publisher_: Publicador em ``/comando_voz``.
-        subscription: Inscrição em ``/plano_json``.
+        client: Cliente ROS 2 do serviço ``/lara_nlp/interpret``.
         test_cases: Fila de casos ``{"input": str, "expected": dict}``.
         results: Linhas acumuladas para o CSV.
-        current_test: Caso em execução ou ``None``.
-        start_time: Timestamp (segundos) do envio do comando atual.
-        total_tests: Quantidade inicial de testes.
-        current_count: Índice do teste atual (1-based para log).
         response_timeout_s: Tempo máximo de espera por resposta.
-        watchdog_timer: Timer one-shot de timeout ou ``None``.
-        timer: Timer inicial de sincronização de tópicos.
     """
 
     def __init__(self) -> None:
@@ -153,19 +150,12 @@ class LaraEvaluator(Node):
         self.dataset_path = str(dataset_path)
         self.output_csv = _resolve_eval_output_csv(workspace, dataset_path)
 
-        self.publisher_ = self.create_publisher(String, '/comando_voz', 10)
-        self.subscription = self.create_subscription(
-            String, '/plano_json', self.callback, 10)
-
+        self.client = self.create_client(InterpretCommand, INTERPRET_SERVICE)
         self.test_cases = self.load_dataset()
         self.results: List[ResultRow] = []
-        self.current_test: Optional[TestCase] = None
-        self.start_time = 0.0
         self.total_tests = len(self.test_cases)
-        self.current_count = 0
         self.response_timeout_s = float(
             os.environ.get("LARA_EVAL_TIMEOUT_S", "20"))
-        self.watchdog_timer = None
 
         com_gabarito = sum(
             1 for c in self.test_cases if c.get("expected", {}).get("intent"))
@@ -178,9 +168,6 @@ class LaraEvaluator(Node):
                 "Nenhuma linha tem 'output_yasmin' preenchido: as métricas de "
                 "acurácia sairão vazias e só a latência será útil."
             )
-
-        self.get_logger().info("Aguardando 2s para sincronizar tópicos...")
-        self.timer = self.create_timer(2.0, self.start_evaluation)
 
     def load_dataset(self) -> List[TestCase]:
         """Carrega casos de teste a partir do JSONL no disco.
@@ -218,51 +205,88 @@ class LaraEvaluator(Node):
             self.get_logger().error(f"Erro ao ler dataset: {e}")
             return []
 
-    def start_evaluation(self) -> None:
-        """Cancela o timer de arranque e inicia a primeira publicação."""
-        self.timer.cancel()
-        self.run_next_test()
+    def wait_for_interpret_service(self, timeout_sec: float = 60.0) -> bool:
+        """Bloqueia até o serviço de interpretação estar disponível."""
+        self.get_logger().info(
+            f"Aguardando serviço {INTERPRET_SERVICE}...")
+        ready = self.client.wait_for_service(timeout_sec=timeout_sec)
+        if not ready:
+            self.get_logger().error(
+                f"Serviço {INTERPRET_SERVICE} indisponível após "
+                f"{timeout_sec:.0f}s.")
+        return ready
 
-    def callback(self, msg: String) -> None:
-        """Recebe o plano, mede latência, pontua e enfileira o próximo teste.
-
-        Args:
-            msg: Plano publicado pelo interpretador (JSON em ``msg.data``).
-        """
-        if self.current_test is None:
+    def run_evaluation(self) -> None:
+        """Percorre todos os casos via cliente síncrono e grava o CSV."""
+        if not self.wait_for_interpret_service():
             return
-        if self.watchdog_timer is not None:
-            self.watchdog_timer.cancel()
-            self.watchdog_timer = None
 
-        latency = (time.time() - self.start_time) * 1000
-        generated: Optional[Dict[str, Any]] = None
-        try:
-            generated = json.loads(msg.data)
-            has_task = any(
-                key in generated
-                for key in ('task', 'action', 'command', 'intent'))
-            success = 1 if has_task else 0
-            compliance = 1
-        except (json.JSONDecodeError, TypeError, ValueError):
-            success = 0
-            compliance = 0
+        for idx, case in enumerate(self.test_cases, start=1):
+            command = case["input"]
+            expected = case.get("expected") or {}
+            if not isinstance(expected, dict):
+                expected = {}
 
-        expected = self.current_test.get("expected") or {}
-        if not isinstance(expected, dict):
-            expected = {}
+            self.get_logger().info(
+                f"[TESTE {idx}/{self.total_tests}] Enviando: {command}")
 
-        row: ResultRow = {
-            "comando": self.current_test['input'],
-            "latencia_ms": round(latency, 2),
-            "sucesso_planejamento": success,
-            "conformidade_sintatica": compliance,
-            "json_gerado": msg.data,
-            "match_gabarito": _match_gabarito_score(expected, generated),
-        }
-        row.update(self._score_row(expected, generated))
-        self.results.append(row)
-        self.run_next_test()
+            request = InterpretCommand.Request()
+            request.command = command
+            start = time.time()
+            future = self.client.call_async(request)
+            rclpy.spin_until_future_complete(
+                self, future, timeout_sec=self.response_timeout_s)
+            latency = (time.time() - start) * 1000
+
+            if not future.done() or future.result() is None:
+                self.get_logger().warning(
+                    f"Timeout no teste {idx}/{self.total_tests}; "
+                    "seguindo para o próximo.")
+                row: ResultRow = {
+                    "comando": command,
+                    "latencia_ms": round(self.response_timeout_s * 1000, 2),
+                    "sucesso_planejamento": 0,
+                    "conformidade_sintatica": 0,
+                    "json_gerado": "TIMEOUT",
+                    "match_gabarito": -2,
+                }
+                row.update(_blank_metrics())
+                self.results.append(row)
+                continue
+
+            srv_resp = future.result()
+            generated: Optional[Dict[str, Any]] = None
+            json_text = ""
+
+            if not srv_resp.success:
+                success = 0
+                compliance = 0
+                json_text = srv_resp.error_message or "ERROR"
+            else:
+                json_text = srv_resp.plan_json
+                try:
+                    generated = json.loads(json_text)
+                    has_task = any(
+                        key in generated
+                        for key in ('task', 'action', 'command', 'intent'))
+                    success = 1 if has_task else 0
+                    compliance = 1
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    success = 0
+                    compliance = 0
+
+            row = {
+                "comando": command,
+                "latencia_ms": round(latency, 2),
+                "sucesso_planejamento": success,
+                "conformidade_sintatica": compliance,
+                "json_gerado": json_text,
+                "match_gabarito": _match_gabarito_score(expected, generated),
+            }
+            row.update(self._score_row(expected, generated))
+            self.results.append(row)
+
+        self.save_to_csv()
 
     def _score_row(
         self,
@@ -302,51 +326,8 @@ class LaraEvaluator(Node):
             "has_gabarito": estrito["has_gabarito"],
         }
 
-    def on_timeout(self) -> None:
-        """Registra falha por timeout e avança para o próximo comando."""
-        if self.watchdog_timer is not None:
-            self.watchdog_timer.cancel()
-            self.watchdog_timer = None
-        self.get_logger().warning(
-            f"Timeout no teste {self.current_count}/{self.total_tests}; "
-            "seguindo para o próximo.")
-        row: ResultRow = {
-            "comando": self.current_test['input'],
-            "latencia_ms": round(self.response_timeout_s * 1000, 2),
-            "sucesso_planejamento": 0,
-            "conformidade_sintatica": 0,
-            "json_gerado": "TIMEOUT",
-            "match_gabarito": -2,
-        }
-        row.update(_blank_metrics())
-        self.results.append(row)
-        self.run_next_test()
-
-    def run_next_test(self) -> None:
-        """Publica o próximo comando da fila ou persiste o CSV e encerra."""
-        if not self.test_cases:
-            self.current_test = None
-            self.save_to_csv()
-            return
-
-        self.current_test = self.test_cases.pop(0)
-        self.current_count += 1
-
-        msg = String()
-        msg.data = self.current_test['input']
-
-        self.start_time = time.time()
-        self.publisher_.publish(msg)
-        if self.watchdog_timer is not None:
-            self.watchdog_timer.cancel()
-        self.watchdog_timer = self.create_timer(
-            self.response_timeout_s, self.on_timeout)
-        self.get_logger().info(
-            f"[TESTE {self.current_count}/{self.total_tests}] "
-            f"Enviando: {msg.data}")
-
     def save_to_csv(self) -> None:
-        """Grava o CSV, loga o resumo agregado e encerra o processo ROS."""
+        """Grava o CSV e loga o resumo agregado."""
         os.makedirs(os.path.dirname(self.output_csv) or ".", exist_ok=True)
 
         with open(self.output_csv, 'w', newline='', encoding='utf-8') as f:
@@ -358,7 +339,6 @@ class LaraEvaluator(Node):
         self._log_summary()
         self.get_logger().info(
             f"Avaliação concluída! Resultados em: {self.output_csv}")
-        rclpy.shutdown()
 
     def _log_summary(self) -> None:
         """Emite o resumo agregado das métricas de acurácia."""
@@ -394,11 +374,13 @@ def main() -> None:
     rclpy.init()
     node = LaraEvaluator()
     try:
-        rclpy.spin(node)
-    except SystemExit:
-        pass
+        node.run_evaluation()
     except KeyboardInterrupt:
         pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

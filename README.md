@@ -11,13 +11,15 @@ O fluxo integra:
 
 ## Auditoria e métricas (2026)
 
-Relatório completo: [`outputs/auditoria_lara_2026.md`](outputs/auditoria_lara_2026.md)
+Relatório completo: `[outputs/auditoria_lara_2026.md](outputs/auditoria_lara_2026.md)`
 
-| Métrica | Baseline LoRA (30 holdout) | Labels heurísticos (offline, sem gold) |
-|---------|---------------------------|----------------------------------------|
-| intent_match | 86,7% | 73,3% |
-| exact_match | 30,0% | 0% (heurística ≠ gabarito manual) |
-| slot_f1 | 67,3% | 24,6% |
+
+| Métrica      | Baseline LoRA (30 holdout) | Labels heurísticos (offline, sem gold) |
+| ------------ | -------------------------- | -------------------------------------- |
+| intent_match | 86,7%                      | 73,3%                                  |
+| exact_match  | 30,0%                      | 0% (heurística ≠ gabarito manual)      |
+| slot_f1      | 67,3%                      | 24,6%                                  |
+
 
 Correções P0 aplicadas no código:
 
@@ -27,13 +29,15 @@ Correções P0 aplicadas no código:
 - Comandos compostos via chave opcional `plans[]`
 - Avisos semânticos (pessoa em `destination_location`) no gate SOFT
 
-Retreino LoRA: [`outputs/retrain_instructions.md`](outputs/retrain_instructions.md)
+Retreino LoRA: `[outputs/retrain_instructions.md](outputs/retrain_instructions.md)`
 
 ```bash
 python3 -m lara_nlp.utils.audit_pipeline
 python3 -m lara_nlp.utils.offline_weak_label_eval
 python3 -m lara_nlp.utils.build_dataset_lara
 ```
+
+
 
 ## Objetivo do projeto
 
@@ -52,15 +56,18 @@ Este repositorio existe para:
 
 ### ROS 2 Jazzy
 
-- Backbone de comunicacao entre nos (`/comando_voz`, `/plano_json`).
+- Backbone de comunicacao entre nos via servicos ROS 2
+  (`/lara_nlp/interpret`, `/lara_nlp/orchestrate`) e topico
+  `/plano_execucao_fisica` para o executor de BT.
 - Execucao dos nos `interpretation_node` e `evaluator_node`.
 
 
 
-### Unsloth + Llama
+### Unsloth + Phi-3.5-mini
 
-- Ajuste fino e inferencia eficiente de LLM.
+- Ajuste fino e inferencia eficiente de LLM (Phi-3.5-mini-instruct, 3.8B).
 - O modelo recebe comando + contexto de competicao e retorna JSON de acao.
+- Perfil de recursos: `lara_nlp.hardware_profile` (RTX 3050 6 GB).
 
 
 
@@ -96,6 +103,46 @@ Este repositorio existe para:
 
 
 
+### Plataforma de referência (robô BILL)
+
+- **Notebook:** Dell G15
+- **CPU:** Intel i5 12ª geração (~12 threads lógicas)
+- **RAM:** 16 GB DDR4
+- **GPU:** NVIDIA RTX 3050 (6 GB VRAM)
+- **Modelo LLM:** Phi-3.5-mini-instruct (3.8B), 4-bit + LoRA via Unsloth
+
+A GPU, a CPU e a RAM são **partilhadas** em tempo real com os consumidores
+reais do `bill_ws`: Whisper (STT), YOLO/dlib (visão), Piper (TTS),
+Ollama `qwen2.5:0.5b` (QA), Nav2 e manipulação. O LARA limita o próprio
+orçamento via `lara_nlp.hardware_profile` (overrides por variável de ambiente).
+
+Orçamento de VRAM sugerido no G15 (6 GB):
+
+| Consumidor              | Reserva aproximada |
+| ----------------------- | ------------------ |
+| LARA (Phi-3.5-mini 4-bit) | ~1.9 GB (`0.32`) |
+| Whisper + YOLO/dlib     | ~2.0–2.5 GB        |
+| Ollama qwen2.5:0.5b     | ~0.5–1.0 GB        |
+| Piper / sistema / margem| ~0.5–1.0 GB        |
+
+
+| Variável                | Default embarcado | Isolado (treino) | Efeito                                 |
+| ----------------------- | ----------------- | ---------------- | -------------------------------------- |
+| `LARA_MAX_SEQ_LENGTH`   | `1536`            | `1536`           | Encolhe KV-cache vs. 2048              |
+| `LARA_GPU_MEM_FRACTION` | `0.32` (~1.9 GB)  | `0.55`           | Teto de VRAM do processo LARA          |
+| `LARA_CPU_THREADS`      | `3`               | `6`              | Threads PyTorch/OpenMP do processo NLP |
+| `LARA_LORA_R`           | `8`               | `8`              | Rank LoRA no treino (menor footprint)  |
+
+Em treino/avaliação isolada (sem Whisper/visão/Ollama)::
+
+```bash
+export LARA_GPU_MEM_FRACTION=0.55
+export LARA_CPU_THREADS=6
+```
+
+
+
+
 ### Sistema operacional
 
 - Ubuntu 24.04 (recomendado para o fluxo documentado).
@@ -104,23 +151,25 @@ Este repositorio existe para:
 
 ### GPU
 
-- NVIDIA com suporte CUDA.
-- VRAM minima recomendada: 4 GB.
-- Para maior estabilidade com modelos maiores, prefira GPUs com 8 GB+ de VRAM.
+- NVIDIA com suporte CUDA (perfil validado: RTX 3050 6 GB).
+- Em produção no G15 **dentro do bill_ws**, manter
+`LARA_GPU_MEM_FRACTION≈0.32` para deixar margem a Whisper, YOLO e Ollama.
+- Treino offline sem os outros nós pode subir a fração (ex.: `0.55`).
 
 
 
 ### RAM
 
-- Minimo funcional: 8 GB.
-- Recomendado: 16 GB ou mais para evitar swap excessivo durante build/inferencia.
+- 16 GB DDR4 no G15: o processo LARA deve deixar RAM livre para os demais
+nós ROS (evitar swap excessivo durante build/inferência).
 
 
 
 ### CPU e armazenamento
 
-- CPU multicore melhora build (`colcon`) e pre-processamento.
-- SSD recomendado para reduzir tempo de carga de modelo e arquivos de dataset.
+- i5 12ª geração: `LARA_CPU_THREADS=3` evita o NLP monopolizar os cores
+usados por navegação, câmera e Whisper.
+- SSD recomendado para reduzir tempo de carga de modelo e datasets.
 
 
 
@@ -282,10 +331,37 @@ Sem isto, `ros2: command not found`.
 
 - **Onde:** host (maquina Ubuntu)
 - **Diretorio:** qualquer
-- **Pre-requisito:** Ubuntu 24.04, Docker Engine + Compose, NVIDIA driver
-(para inferencia LoRA)
+- **Pre-requisito:** Ubuntu 24.04
 
-GPU (uma vez, se `docker` recusar `--gpus`):
+#### Instalar Docker Engine + Compose (uma vez)
+
+Se o host ainda nao tiver Docker:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+  -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
+  https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io \
+  docker-buildx-plugin docker-compose-plugin
+
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+# fecha e reabre a sessao (ou `newgrp docker`) para o grupo ter efeito
+docker run --rm hello-world
+```
+
+#### GPU / NVIDIA Container Toolkit (para inferencia LoRA)
 
 ```bash
 sudo apt-get install -y nvidia-container-toolkit
@@ -294,7 +370,7 @@ sudo systemctl restart docker
 docker run --rm --gpus all nvidia/cuda:12.0.0-base-ubuntu22.04 nvidia-smi
 ```
 
-Clone e ficheiros locais:
+#### Clone e ficheiros locais
 
 - Codigo: este repositorio em `<raiz-do-clone>`.
 - Pesos LoRA: pasta `models/lara_lora_v2/` no host (gitignored). Sem ela o
@@ -306,16 +382,28 @@ para gerar dataset com Gemini; **nao** coloques a chave no README.
 
 
 
-### 2) Build e arranque da imagem
+### 2) Build e arranque da imagem (inicializar o Docker do LARA)
 
 - **Onde:** host
 - **Diretorio:** `<raiz-do-clone>`
 - **Pre-requisito:** passo 1
 
+Atalho completo (GPU):
+
 ```bash
 cd <raiz-do-clone>
 docker compose --progress plain build
 docker compose up -d
+docker compose ps
+docker compose exec lara_env bash
+```
+
+Dentro do container (apos o `exec`):
+
+```bash
+source /opt/ros/jazzy/setup.bash
+# depois do primeiro colcon build:
+# source /root/lara/install/setup.bash
 ```
 
 Se o host ficar sobrecarregado no build:
@@ -323,6 +411,7 @@ Se o host ficar sobrecarregado no build:
 ```bash
 cd <raiz-do-clone>
 COMPOSE_PARALLEL_LIMIT=1 docker compose --progress plain build
+docker compose up -d
 ```
 
 Sem GPU (so ROS, `colcon`, pytest; **LoRA nao corre**):
@@ -330,18 +419,23 @@ Sem GPU (so ROS, `colcon`, pytest; **LoRA nao corre**):
 ```bash
 cd <raiz-do-clone>
 docker compose -f docker-compose.cpu.yml up -d
+docker compose -f docker-compose.cpu.yml exec lara_env bash
+```
+
+Parar / reiniciar o container:
+
+```bash
+cd <raiz-do-clone>
+docker compose stop
+docker compose start
+# ou rebuild + restart limpo:
+docker compose down
+docker compose up -d --remove-orphans
 ```
 
 O aviso `groups: cannot find name for group ID 110` e inofensivo (GID
 `render` do host). O `entrypoint.sh` montado no container trata disto sem
 rebuild.
-
-Se existir um container orfao de um projeto antigo:
-
-```bash
-cd <raiz-do-clone>
-docker compose up -d --remove-orphans
-```
 
 ---
 
@@ -373,7 +467,7 @@ cd /root/lara
 
 A seguir, **sempre** o `source` da seccao acima (`exec` nao corre o entrypoint).
 
-Para um **segundo** terminal (avaliador, `topic pub`, etc.): no host, outro
+Para um **segundo** terminal (avaliador, `ros2 service call`, etc.): no host, outro
 `docker compose exec lara_env bash`, outro `cd /root/lara`, outro `source`.
 
 ---
@@ -389,7 +483,7 @@ Para um **segundo** terminal (avaliador, `topic pub`, etc.): no host, outro
 ```bash
 cd /root/lara
 source /opt/ros/jazzy/setup.bash
-colcon build --packages-select lara_nlp
+colcon build --packages-select lara_interfaces lara_nlp
 source install/setup.bash
 ```
 
@@ -435,17 +529,17 @@ Disparar um comando — **terminal B** (novo `exec` no **host**, depois source):
 cd /root/lara
 source /opt/ros/jazzy/setup.bash
 source /root/lara/install/setup.bash
-ros2 topic pub --once /comando_voz std_msgs/msg/String \
-  "{data: 'Follow Samuel from the sink to the kitchen'}"
+ros2 service call /lara_nlp/interpret lara_interfaces/srv/InterpretCommand \
+  "{command: 'Follow Samuel from the sink to the kitchen'}"
 ```
 
-Espiar topicos (tambem no terminal B, ou num C):
+Espiar o efeito colateral da BT (tambem no terminal B, ou num C):
 
 ```bash
-ros2 topic echo /plano_json
 ros2 topic echo /plano_execucao_fisica
 ros2 topic echo /plano_rejeitado
 ros2 topic echo /bt_status
+ros2 service list | grep lara_nlp
 ```
 
 ---
