@@ -1,0 +1,24 @@
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <PipelineSequence name="FollowDynamicTarget">
+      <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
+      
+      <RateController hz="2.0">
+        <Sequence>
+          <GoalUpdater input_goal="{goal}" output_goal="{updated_goal}">
+            <FollowTarget target_pose="{updated_goal}" 
+                          min_distance="1.0" 
+                          max_distance="3.0" 
+                          path="{path}" 
+                          controller_id="{selected_controller}"/>
+          </GoalUpdater>
+          <TruncatePath distance="1.0" input_path="{path}" output_path="{truncated_path}"/>
+        </Sequence>
+      </RateController>
+
+      <KeepRunningUntilFailure>
+        <FollowPath path="{truncated_path}" controller_id="{selected_controller}" error_code_id="{follow_path_error_code}"/>
+      </KeepRunningUntilFailure>
+    </PipelineSequence>
+  </BehaviorTree>
+</root>

@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<robot name="bill_camera" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:arg name="is_gazebo" default="false"/>
+    <xacro:arg name="camera_only" default="false"/>
+    <xacro:arg name="camera_on" default="true"/>
+    <xacro:arg name="serial_port" default="/dev/ttyUSB3"/>
+
+    <!-- INCLUDES COMMON_PROPERTIES ONLY IF THE URDF IS ONLY THE CAMERA PART -->
+    <xacro:if value="$(arg camera_only)">
+        <xacro:include filename="$(find simulation_description)/urdf/common_properties.xacro"/>    
+    </xacro:if>
+
+    <!-- INCLUDES GZ SIM PLUGINS IF IS_GAZEBO IS TRUE -->
+    <xacro:if value="$(arg is_gazebo)">
+        <xacro:include filename="$(find cam_description)/urdf/gazebo_control.xacro"/>
+    </xacro:if>
+
+    <xacro:include filename="$(find cam_description)/urdf/asus_xtion.xacro"/>
+    <xacro:include filename="$(find cam_description)/urdf/camera_urdf.xacro"/>
+    <xacro:include filename="$(find cam_description)/urdf/ros2_control.xacro"/>
+
+</robot>

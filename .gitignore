@@ -2,10 +2,12 @@
 **/build/
 **/install/
 **/log/
+**/predict
 
-# Clones externos (entrypoint / Dockerfile)
+# Clones externos (setup_lara_deps / entrypoint)
+**/CommandGenerator
+**/src/yasmin
 **/yasmin/
-src/lara_nlp/CommandGenerator/
 
 # Ambiente e IDE
 **/.env
@@ -16,9 +18,11 @@ venv/
 .cursor/
 .idea/
 .vscode/
+**/.vscode
 
 # Modelos e pesos (grandes; use models/ com bind mount)
 models/
+**/embeddings
 *.pt
 *.safetensors
 *.bin
@@ -27,14 +31,12 @@ model_v1_overfitted/
 **/trainer_state/
 
 # Unsloth / HuggingFace (cache de compilação e treino)
-src/lara_nlp/unsloth_compiled_cache/
 .unsloth/
 .cache/
 **/unsloth_compiled_cache/
 
 # Python
 **/__pycache__/
-**/__pycache__/*.pyc
 **/*.py[cod]
 **/*.pyo
 **/.pytest_cache/
@@ -49,8 +51,7 @@ htmlcov/
 coverage.xml
 
 # Logs
-*.log
-src/lara_nlp/logs/
+**/*.log
 
 # Artefatos de sistema
 .DS_Store
@@ -58,4 +59,3 @@ Thumbs.db
 *.swp
 *.swo
 *~
-

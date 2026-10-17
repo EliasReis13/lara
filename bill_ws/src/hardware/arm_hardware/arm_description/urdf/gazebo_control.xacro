@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<robot name="arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+    <!-- PLUGIN FOR SIMULATION -->
+    <xacro:property name="hardware_plugin" value="gz_ros2_control/GazeboSimSystem"/>
+
+    <!-- Gazebo Sim does not support the URDF mimic constraint for this model.
+         Gazebo descriptions omit those tags and gz_ros2_control mirrors the
+         joints using the mimic parameters in ros2_control.xacro. -->
+
+</robot>

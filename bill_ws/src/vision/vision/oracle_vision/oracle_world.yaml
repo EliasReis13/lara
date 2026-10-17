@@ -1,0 +1,55 @@
+# Gabarito do mundo simulado (arena_env) para o nó oracle_vision.
+#
+# As chaves de `locations` são as mesmas de mission_control/locations.py
+# (nomes aceites pelo serviço go_to_location). `same_as` reaproveita a
+# entrada de outro local que aponta para a mesma pose física.
+#
+# Objetos e pessoas seguem o vocabulário GPSR usado pela LARA
+# (bill_ws/src/lara/src/lara_nlp/data/{objects,names}).
+
+locations:
+  kitchen:
+    objects: [Apple, Orange, Juice, Guarana]
+    people: [Samuel]
+  shelf cozinha:
+    same_as: kitchen
+
+  shelf:
+    objects: [Sponge, Soap, Brush, Cloth]
+    people: []
+
+  living_room:
+    objects: [Peanuts, Tucs]
+    people: [Helena, Davi]
+  reception:
+    same_as: living_room
+
+  bedroom:
+    objects: [Gummy bear]
+    people: [Alice]
+  home:
+    same_as: bedroom
+  meeting_room:
+    same_as: bedroom
+
+  dining_room:
+    objects: [Gatorede, Lemon, Nescau]
+    people: [Miguel]
+  table:
+    same_as: dining_room
+
+  mesa_nav:
+    objects: [Green apple, Passion fruit]
+    people: []
+
+  instruction_point:
+    objects: []
+    people: [Laura]
+  operator:
+    same_as: instruction_point
+
+  entrance_door:
+    objects: []
+    people: []
+  exit door:
+    same_as: entrance_door

@@ -1,0 +1,28 @@
+# ps: this file is useless, it's still here just so the CMakeLists.txt doesnt break
+
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    use_sim_time: true
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+arm_controller:
+  ros__parameters:
+    joints:
+      - elevator_to_base_joint
+      - shoulder_pan_joint
+      - shoulder_pan_to_tilt_joint
+      - shoulder_to_elbow_joint
+      - elbow_tilt_to_pan_joint
+      - elbow_to_wrist_joint
+      - wrist_tilt_to_pan_joint
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+      - velocity

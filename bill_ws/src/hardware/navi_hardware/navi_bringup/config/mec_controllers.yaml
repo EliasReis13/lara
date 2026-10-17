@@ -1,0 +1,62 @@
+# Parâmetros para o nó do Controller Manager
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    # Sim-only (referenciado por gz_ros2_control em b26_structure.xacro).
+    # Deve seguir /clock do Gazebo — senão TF odom→base_footprint fica
+    # dessincronizado com SLAM/Nav2 e message_filters descartam scans.
+    use_sim_time: true
+
+    # Definição dos controladores que serão carregados
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    mecanum_drive_controller:
+      type: mecanum_drive_controller/MecanumDriveController
+
+# Parâmetros específicos para o MecanumDriveController
+mecanum_drive_controller: #documentar essa identação
+  ros__parameters:
+    front_left_wheel_command_joint_name: "front_left_wheel_joint"
+    front_right_wheel_command_joint_name: "front_right_wheel_joint"
+    rear_left_wheel_command_joint_name: "rear_left_wheel_joint"
+    rear_right_wheel_command_joint_name: "rear_right_wheel_joint"
+
+    front_left_wheel_state_joint_name: "front_left_wheel_joint"
+    front_right_wheel_state_joint_name: "front_right_wheel_joint"
+    rear_left_wheel_state_joint_name: "rear_left_wheel_joint"
+    rear_right_wheel_state_joint_name: "rear_right_wheel_joint"
+
+    base_frame_id: "base_footprint"
+    odom_frame_id: "odom"
+
+    # [vx, vy, vz, roll, pitch, yaw]
+    twist_covariance_diagonal: [0.01, 0.5, 0.0, 0.0, 0.0, 0.03]
+    # twist_covariance_diagonal: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1] #TODO: mudar esse param
+    pose_covariance_diagonal: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+
+    enable_odom_tf: true
+    reference_timeout: 0.5
+    use_stamped_vel: false
+
+    # Nota: Usei a estrutura aninhada para 'kinematics', é mais robusta
+    kinematics:
+    # TODO:
+      # Nav2 precisa de saber onde está o centro de rotação em relação ao laser.
+      # Ficheiro: nav_base/mec_bringup/config/mec_controllers.yaml
+      # Ação: Mede a distância do centro geométrico das 4 rodas até ao centro do LiDAR.
+      # Coloca em base_frame_offset: {x: 0.XX, y: 0.0}.
+
+      base_frame_offset:
+        x: 0.11
+        y: 0.0
+        theta: 0.0
+
+      wheels_radius: 0.075
+    # TODO:
+      # Gira o robô 360º físicos.
+      # Vê quanto marcou no RViz.
+      # Ajuste: Se no RViz marcou 400º (rodou demais virtualmente), aumenta o parâmetro sum_of_robot_center_projection_on_X_Y_axis no .yaml.
+      # Meta: Erro menor que 10º numa volta completa.
+      sum_of_robot_center_projection_on_X_Y_axis: 0.35
+      # O valor 0.35 provou ser estável, embora tenha um erro de cerca de ~7% (leu 387º quando girou 360º).

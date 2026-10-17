@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<robot name="camera" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:macro name="bill_camera">
+        
+        <!-- CAMERA LINKS -->
+        <link name="camera_base_link"/>
+
+        <xacro:link_with_mesh 
+            name="camera_support"
+            mesh_file="camera_base.stl"
+            color="grey"
+            x_col="0.06"
+            y_col="0.168"
+            z_col="0.07"
+            path="cam"
+            col_box="true"
+            ixx="0.000275" ixy="0.0" ixz="0.0" iyy="0.000071" iyz="0.0" izz="0.000236"
+            mass="0.1"/>
+
+        <xacro:link_with_mesh 
+            name="camera_servo"
+            mesh_file="camera_servo.stl"
+            color="grey"
+            x_col="0.0355"
+            y_col="0.038813"
+            z_col="0.065"
+            path="cam"
+            col_box="true"
+            ixx="0.000095" ixy="0.0" ixz="0.0" iyy="0.000091" iyz="0.0" izz="0.000042"
+            mass="0.2"/>
+
+        <!-- CAMERA JOINTS -->
+        <joint name="servo_to_base" type="fixed">
+            <parent link="camera_base_link"/>
+            <child link="camera_servo_link"/>
+            <origin xyz="0 0 0"/>
+        </joint>
+
+        <joint name="servo_to_support_joint" type="revolute">
+            <axis xyz="0 -1 0"/>
+            <limit effort="0.54" lower="${min_angle}" upper="${max_angle}" velocity="5.51"/>
+            <parent link="camera_servo_link"/>
+            <child link="camera_support_link"/>
+            <origin xyz="0.0042 0.010312 0.0075"/>
+        </joint>
+    
+        <xacro:if value="$(arg camera_on)">
+            <xacro:sensor_asus_xtion parent="camera_support_link" name="camera">
+                <origin xyz="-0.02 -0.01 0.082" rpy="0.0 0.0 ${pi}"/>
+            </xacro:sensor_asus_xtion>
+        </xacro:if>
+
+    </xacro:macro>
+    <xacro:bill_camera/>
+
+</robot>

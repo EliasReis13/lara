@@ -1,0 +1,5 @@
+<library path="bill_hardware_interface">
+  <class name="navi_firmware/BillHardwareInterface" type="navi_firmware::BillHardwareInterface" base_class_type="hardware_interface::SystemInterface">
+    <description>Hardware Interface serial para o robô Bill B26FE</description>
+  </class>
+</library>

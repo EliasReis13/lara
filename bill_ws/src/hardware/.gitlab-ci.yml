@@ -1,0 +1,27 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_PIPELINE_SOURCE == 'push'
+    - if: $CI_PIPELINE_SOURCE == 'web'
+
+stages:
+  - quality
+
+notify_discord_dev:
+  stage: quality
+  needs: []
+  image: curlimages/curl:8.5.0
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" &&
+           ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "master")'
+      when: always
+    - when: never
+  script:
+    - |
+      curl -X POST "$DISCORD_WEBHOOK_URL" \
+        -H "Content-Type: application/json" \
+        -d "{
+          \"content\": \"🤖 **${CI_PROJECT_NAME}**\n\nMerge applied to **${CI_COMMIT_BRANCH}**!\n\n<@&${ATHOME_TEAM_ROLE_ID}> update your branches 👀\"
+        }"

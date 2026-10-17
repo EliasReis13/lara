@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+    <xacro:macro name="b26_arm_ros2_control" params="name initial_positions_file">
+        <xacro:property name="initial_positions" value="${xacro.load_yaml(initial_positions_file)['initial_positions']}"/>
+
+        <ros2_control name="${name}" type="system">
+            <hardware>
+                
+                <xacro:if value="$(arg is_gazebo)">
+                  <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+                </xacro:if>
+
+                <xacro:unless value="$(arg is_gazebo)">
+                  <plugin>arm_hardware_interface/ArmB26HardwareInterface</plugin>
+                  <param name="device">/dev/ttyUSB2</param>
+                  <param name="baud_rate">115200</param>
+                </xacro:unless>
+            </hardware>
+            <joint name="elevator_to_base_joint">
+                <command_interface name="position"/>
+                <state_interface name="position">
+                  <param name="initial_value">${initial_positions['elevator_to_base_joint']}</param>
+                </state_interface>
+            </joint>
+            <joint name="shoulder_pan_joint">
+                <command_interface name="position"/>
+                <state_interface name="position">
+                  <param name="initial_value">${initial_positions['shoulder_pan_joint']}</param>
+                </state_interface>
+            </joint>
+            <joint name="shoulder_pan_to_tilt_joint">
+                <command_interface name="position"/>
+                <state_interface name="position">
+                  <param name="initial_value">${initial_positions['shoulder_pan_to_tilt_joint']}</param>
+                </state_interface>
+            </joint>
+            <joint name="shoulder_to_elbow_joint">
+                <command_interface name="position"/>
+                <state_interface name="position">
+                  <param name="initial_value">${initial_positions['shoulder_to_elbow_joint']}</param>
+                </state_interface>
+            </joint>
+            <joint name="elbow_tilt_to_pan_joint">
+                <command_interface name="position"/>
+                <state_interface name="position">
+                  <param name="initial_value">${initial_positions['elbow_tilt_to_pan_joint']}</param>
+                </state_interface>
+            </joint>
+            <joint name="elbow_to_wrist_joint">
+                <command_interface name="position"/>
+                <state_interface name="position">
+                  <param name="initial_value">${initial_positions['elbow_to_wrist_joint']}</param>
+                </state_interface>
+            </joint>
+            <joint name="wrist_tilt_to_pan_joint">
+                <command_interface name="position"/>
+                <state_interface name="position">
+                  <param name="initial_value">${initial_positions['wrist_tilt_to_pan_joint']}</param>
+                </state_interface>
+            </joint>
+            <joint name="gripper_joint">
+                <command_interface name="position"/>
+                <state_interface name="position">
+                  <param name="initial_value">${initial_positions['gripper_joint']}</param>
+                </state_interface>
+            </joint>
+        </ros2_control>
+    </xacro:macro>
+
+    <xacro:b26_arm_ros2_control name="ArmControl" initial_positions_file="$(find arm_moveit_config)/config/initial_positions.yaml"/> 
+
+</robot>

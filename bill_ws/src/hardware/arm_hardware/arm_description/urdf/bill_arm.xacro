@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<robot name="bill_arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:arg name="is_gazebo" default="false"/>
+    <xacro:arg name="arm_only" default="false"/>
+
+    <!-- INCLUDES COMMON_PROPERTIES ONLY IF THE URDF IS ONLY THE NAVIGATION PART -->
+    <xacro:if value="$(arg arm_only)">
+        <xacro:include filename="$(find simulation_description)/urdf/common_properties.xacro"/>    
+    </xacro:if>
+
+    <!-- INCLUDES GZ SIM PLUGINS IF IS_GAZEBO IS TRUE -->
+    <xacro:if value="$(arg is_gazebo)">
+        <xacro:include filename="$(find arm_description)/urdf/gazebo_control.xacro"/>
+    </xacro:if>
+
+    <xacro:include filename="$(find arm_description)/urdf/arm_urdf.xacro"/>
+    <xacro:include filename="$(find arm_description)/urdf/ros2_control.xacro"/>
+
+</robot>

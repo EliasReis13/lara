@@ -1,0 +1,7 @@
+<library path="cam_hardware_interface">
+  <class name="cam_hardware_interface/CamSystemHardware"
+         type="cam_hardware_interface::CamSystemHardware"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Hardware interface para plataforma de camera com ESP32.</description>
+  </class>
+</library>

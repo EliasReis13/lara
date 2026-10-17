@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="b26_arm">
+    <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
+
+    <xacro:arg name="is_gazebo" default="false" />
+
+    <!-- Import b26_arm urdf file -->
+    <xacro:include filename="$(find arm_description)/urdf/arm_urdf.xacro" />
+
+    <!-- Import control_xacro -->
+    <xacro:include filename="b26_arm.ros2_control.xacro" />
+
+
+    <xacro:b26_arm_ros2_control name="FakeSystem" initial_positions_file="$(arg initial_positions_file)"/>
+
+</robot>

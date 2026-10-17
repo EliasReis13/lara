@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<robot name="camera" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:unless value="$(arg is_gazebo)">
+        <xacro:property name="cam_hardware_plugin" value="mock_components/GenericSystem" />
+    </xacro:unless>
+    <xacro:if value="$(arg is_gazebo)">
+        <xacro:property name="cam_hardware_plugin" value="gz_ros2_control/GazeboSimSystem" />
+    </xacro:if>
+    
+    <ros2_control name="CamControl" type="system">
+
+        <hardware>
+            <plugin>${cam_hardware_plugin}</plugin>
+        </hardware>
+
+        <!-- JOINT INTERFACES -->
+        <joint name="servo_to_support_joint">
+            <state_interface name="position"/>
+            <state_interface name="velocity"/>
+            <command_interface name="position"><param name="initial_value">0.0</param></command_interface>
+        </joint>
+
+    </ros2_control>
+
+</robot>

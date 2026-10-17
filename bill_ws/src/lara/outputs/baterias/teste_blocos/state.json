@@ -1,0 +1,17 @@
+{
+  "cmds_file": "/tmp/teste_blocos.txt",
+  "n_cmds": 4,
+  "block_size": 2,
+  "blocks": {
+    "01": {
+      "done": 2,
+      "attempts": 1,
+      "status": "concluido"
+    },
+    "02": {
+      "done": 2,
+      "attempts": 1,
+      "status": "concluido"
+    }
+  }
+}

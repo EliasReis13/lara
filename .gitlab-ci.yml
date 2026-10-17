@@ -1,0 +1,96 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_PIPELINE_SOURCE == 'push'
+    - if: $CI_PIPELINE_SOURCE == 'web'
+
+variables:
+  DOCKER_BUILDKIT: 1
+  DOCKER_TLS_CERTDIR: ""
+  BUILD_DIR: bill_ws
+  GIT_SUBMODULE_STRATEGY: recursive
+
+stages:
+  - build
+  - quality
+
+build_ros2:
+  stage: build
+  image: ros:jazzy
+  script:
+    - apt update && apt install -y python3-colcon-common-extensions python3-rosdep jq
+    - rosdep init || true
+    - rosdep update
+    - cd $BUILD_DIR
+    - rosdep install --from-paths src --ignore-src -r -y
+    - source /opt/ros/jazzy/setup.bash
+    - colcon build --cmake-args -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    # Merge compile commands and place it in the workspace root for easier access
+    - find build -name compile_commands.json -exec cat {} \; | jq -s 'add' > ../compile_commands.json
+  artifacts:
+    paths:
+      - compile_commands.json
+      - $BUILD_DIR/install
+    expire_in: 1 day
+
+check_lint_cpp:
+  stage: quality
+  image: ros:jazzy
+  needs: ["build_ros2"]
+  script:
+    - apt update && apt install -y clang-tidy
+    # Assuming lint_cpp.sh uses the compile_commands.json in the root
+    - chmod +x lint_cpp.sh
+    - ./lint_cpp.sh
+
+check_format_cpp:
+  stage: quality
+  image: ros:jazzy
+  script:
+    - apt update && apt install -y clang-format
+    - |
+      find $BUILD_DIR/src \
+      -regex '.*\.\(cpp\|hpp\|h\)' \
+      -not -path "*/openni2_camera/*" \
+      -not -path "*/ros2_asus_xtion/*" \
+      -not -path "*/octomap_mapping/*" \
+      -not -path "*/octomap/*" \
+      -not -path "*/twist_stamper/*" \
+      -not -path "*/lslidar_driver/*" \
+      -not -path "*/lslidar_msgs/*" \
+      -not -path "*/rf2o_laser_odometry/*" \
+      -exec clang-format --dry-run --Werror {} +
+
+# Python jobs look good, but ensure they point to the correct subdirectory
+check_lint_py:
+  stage: quality
+  image: python:3.10
+  script:
+    - pip install ruff
+    - ruff check $BUILD_DIR/src
+
+check_format_py:
+  stage: quality
+  image: python:3.10
+  script:
+    - pip install black
+    - black --check $BUILD_DIR/src
+
+notify_discord_dev:
+  stage: quality
+  needs: []
+  image: curlimages/curl:8.5.0
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" &&
+           ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main")'
+      when: always
+    - when: never
+  script:
+    - |
+      curl -X POST "$DISCORD_WEBHOOK_URL" \
+        -H "Content-Type: application/json" \
+        -d "{
+          \"content\": \"🤖 **${CI_PROJECT_NAME}**\n\nMerge applied to **${CI_COMMIT_BRANCH}**!\n\n<@&${ATHOME_TEAM_ROLE_ID}> update your branches 👀\"
+        }"

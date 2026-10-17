@@ -1,0 +1,36 @@
+repos:
+
+  # Python
+  # lint python
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+        types: [python]
+
+  # format python
+  - repo: https://github.com/psf/black
+    rev: 24.4.2
+    hooks:
+      - id: black
+        types: [python]
+
+
+  # C++
+  # format cpp
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v18.1.3
+    hooks:
+      - id: clang-format
+        types_or: [c++, c]
+
+  # lint cpp
+  - repo: local
+    hooks:
+      - id: clang-tidy
+        name: Clang Tidy (Bug Hunter)
+        entry: ./lint_cpp.sh
+        language: system
+        pass_filenames: false
+        types_or: [c++, c]

@@ -1,0 +1,297 @@
+<?xml version="1.0"?>
+<robot name="arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:arg name="is_gazebo" default="false"/>
+    <xacro:include filename="$(find arm_description)/urdf/arm_macros.xacro"/>
+
+    <xacro:macro name="b26_arm" params="is_gazebo:=false">
+
+        <!-- ARM LINKS -->
+        <link name="base_arm"></link>
+
+        <link name="arm_lower_chassis_link">
+            <visual>
+                <origin xyz="0 0 0"/>
+                <geometry>
+                    <box size="0.145 0.14 0.085"/>
+                </geometry>
+                <material name="cinza"/>
+            </visual>
+
+            <collision>
+                <geometry>
+                    <box size="0.145 0.14 0.085"/>
+                </geometry>
+                <material name="cinza"/>
+            </collision>
+
+            <inertial>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <mass value="0.27"/>
+                <inertia ixx="0.000894" ixy="0.0" ixz="0.0" iyy="0.000942" iyz="0.0" izz="0.001354"/>
+            </inertial>
+        </link>
+
+        <xacro:arm_link_with_mesh 
+        name="arm_upper_chassis"
+        mesh_file="arm_base.stl"
+        color="cinza"
+        x_col="0.125581"
+        y_col="0.125472"
+        z_col="0.060036"
+        path="arm"
+        col_box="false"
+        ixx="0.000782" ixy="0.0" ixz="0.0" iyy="0.000782" iyz="0.0" izz="0.001141"
+        mass="0.22"/>
+
+        <xacro:arm_link_with_mesh 
+        name="shoulder_pan"
+        mesh_file="arm_shoulder_pan.stl"
+        color="cinza"
+        x_col="0.095135"
+        y_col="0.063341"
+        z_col="0.095135"
+        path="arm"
+        col_box="false"
+        ixx="0.000074" ixy="0.0" ixz="0.0" iyy="0.000085" iyz="0.0" izz="0.000074"
+        mass="0.07"/>
+
+        <xacro:arm_link_with_mesh 
+        name="shoulder_tilt"
+        mesh_file="arm_shoulder_tilt.stl"
+        color="cinza"
+        x_col="0.12916"
+        y_col="0.028433"
+        z_col="0.14968"
+        path="arm"
+        col_box="false"
+        ixx="0.000216" ixy="0.0" ixz="0.0" iyy="0.000201" iyz="0.0" izz="0.000032"
+        mass="0.07"/>
+
+        <xacro:arm_link_with_mesh 
+        name="elbow_tilt"
+        mesh_file="arm_elbow_tilt.stl"
+        color="cinza"
+        x_col="0.048324"
+        y_col="0.063604"
+        z_col="0.057528"
+        path="arm"
+        col_box="false"
+        ixx="0.000067" ixy="0.0" ixz="0.0" iyy="0.000071" iyz="0.0" izz="0.000042"
+        mass="0.07"/>
+
+        <xacro:arm_link_with_mesh 
+        name="elbow_pan"
+        mesh_file="arm_elbow_pan.stl"
+        color="cinza"
+        x_col="0.09297"
+        y_col="0.166637"
+        z_col="0.030232"
+        path="arm"
+        col_box="false"
+        ixx="0.000331" ixy="0.0" ixz="0.0" iyy="0.000042" iyz="0.0" izz="0.000318"
+        mass="0.07"/>
+
+        <xacro:arm_link_with_mesh 
+        name="wrist_tilt"
+        mesh_file="arm_wrist_tilt.stl"
+        color="cinza"
+        x_col="0.051318"
+        y_col="0.04395"
+        z_col="0.038569"
+        path="arm"
+        col_box="false"
+        ixx="0.000028" ixy="0.0" ixz="0.0" iyy="0.000031" iyz="0.0" izz="0.000026"
+        mass="0.07"/>
+
+        <xacro:arm_link_with_mesh 
+        name="wrist_pan"
+        mesh_file="arm_wrist_pan.stl"
+        color="cinza"
+        x_col="0.05105"
+        y_col="0.048003"
+        z_col="0.056661"
+        path="arm"
+        col_box="false"
+        ixx="0.000022" ixy="0.0" ixz="0.0" iyy="0.000023" iyz="0.0" izz="0.000026"
+        mass="0.05"/>
+
+        <xacro:arm_link_with_mesh 
+        name="left_gripper"
+        mesh_file="gripper_1_left.stl"
+        color="cinza"
+        x_col="0.025227"
+        y_col="0.008805"
+        z_col="0.049002"
+        path="arm"
+        col_box="false"
+        ixx="0.000005" ixy="0.0" ixz="0.0" iyy="0.000006" iyz="0.0" izz="0.000002"
+        mass="0.02"/>
+
+        <xacro:arm_link_with_mesh 
+        name="right_gripper"
+        mesh_file="gripper_1_right.stl"
+        color="cinza"
+        x_col="0.025227"
+        y_col="0.008805"
+        z_col="0.049002"
+        path="arm"
+        col_box="false"
+        ixx="0.033722" ixy="0.0" ixz="0.0" iyy="0.034033" iyz="0.0" izz="0.000911"
+        mass="0.02"/>
+
+        <xacro:arm_link_with_mesh 
+        name="left_finger"
+        mesh_file="gripper_finger_left.stl"
+        color="cinza"
+        x_col="0.024336"
+        y_col="0.016"
+        z_col="0.066547"
+        path="arm"
+        col_box="false"
+        ixx="0.000008" ixy="0.0" ixz="0.0" iyy="0.000008" iyz="0.0" izz="0.000001"
+        mass="0.02"/>
+
+        <xacro:arm_link_with_mesh 
+        name="right_finger"
+        mesh_file="gripper_finger_right.stl"
+        color="cinza"
+        x_col="0.024336"
+        y_col="0.016"
+        z_col="0.066547"
+        path="arm"
+        col_box="false"
+        ixx="0.000008" ixy="0.0" ixz="0.0" iyy="0.000008" iyz="0.0" izz="0.000001"
+        mass="0.02"/>
+
+        <xacro:arm_link_with_mesh 
+        name="elevator"
+        mesh_file="elevator.stl"
+        color="cinza"
+        x_col="0.136792"
+        y_col="0.093008"
+        z_col="1.002"
+        path="arm"
+        col_box="false"
+        ixx="0.000005" ixy="0.0" ixz="0.0" iyy="0.000006" iyz="0.0" izz="0.000002"
+        mass="0.3"/>
+
+        <!-- ARM JOINTS -->
+        <joint name="base_arm_joint" type="fixed">
+            <parent link="base_arm"/>
+            <child link="elevator_link"/>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+        </joint>
+
+        <joint name="elevator_to_base_joint" type="prismatic">
+            <parent link="elevator_link"/>
+            <child link="arm_lower_chassis_link"/>
+            <origin xyz="-0.117 0 0.017" rpy="0 0 0"/>
+            <axis xyz="0 0 1"/>
+            <limit lower="-0.23" upper="0.27" effort="100" velocity="1.0"/>
+            <dynamics damping="1.0" friction="0.1"/>
+        </joint>
+
+        <joint name="lower_to_upper_chassis_joint" type="fixed">
+            <parent link="arm_lower_chassis_link"/>
+            <child link="arm_upper_chassis_link"/>
+            <origin xyz="0 0 0.080936" rpy="0 0 ${pi/2}"/>
+        </joint>
+
+        <joint name="shoulder_pan_joint" type="revolute">
+            <axis xyz="0 0 1"/>
+            <limit effort="1.91" lower="${-pi/2}" upper="${pi/2}" velocity="5.51"/>
+            <parent link="arm_upper_chassis_link"/>
+            <child link="shoulder_pan_link"/>
+            <origin xyz="0.000095 0.001085 0.040922"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+        <joint name="shoulder_pan_to_tilt_joint" type="revolute">
+            <axis xyz="1 0 0"/>
+            <limit effort="1.91" lower="${-pi/2}" upper="${pi/2}" velocity="5.51"/>
+            <parent link="shoulder_pan_link"/>
+            <child link="shoulder_tilt_link"/>
+            <origin xyz="-0.00003 0.000137 0.026165"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+        <joint name="shoulder_to_elbow_joint" type="revolute">
+            <axis xyz="1 0 0"/>
+            <limit effort="1.91" lower="${(-pi/2)-1.05}" upper="${pi/2}" velocity="5.51"/>
+            <parent link="shoulder_tilt_link"/>
+            <child link="elbow_tilt_link"/>
+            <origin xyz="-0.00003 0.000137 0.126221"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+        <joint name="elbow_tilt_to_pan_joint" type="revolute">
+            <axis xyz="0 0 1"/>
+            <limit effort="1.91" lower="${-pi/2}" upper="${pi/2}" velocity="5.51"/>
+            <parent link="elbow_tilt_link"/>
+            <child link="elbow_pan_link"/>
+            <origin xyz="-0.000055 0.00099 0.014313"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+        <joint name="elbow_to_wrist_joint" type="revolute">
+            <axis xyz="1 0 0"/>
+            <limit effort="1.91" lower="-2" upper="2" velocity="5.51"/>
+            <parent link="elbow_pan_link"/>
+            <child link="wrist_tilt_link"/>
+            <origin xyz="-0.000253 -0.000597 0.149471"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+        <joint name="wrist_tilt_to_pan_joint" type="revolute">
+            <axis xyz="0 0 1"/>
+            <limit effort="1.91" lower="${-pi/2}" upper="${pi/2}" velocity="5.51"/>
+            <parent link="wrist_tilt_link"/>
+            <child link="wrist_pan_link"/>
+            <origin xyz="-0.001038 -0.000912 0.025466"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+        <joint name="gripper_joint" type="revolute">
+            <axis xyz="0 -1 0"/>
+            <limit effort="1000.0" lower="${-pi/2}" upper="0.0" velocity="1.0"/>
+            <parent link="wrist_pan_link"/>
+            <child link="left_gripper_link"/>
+            <origin xyz="0.009907 0.000726 0.018849"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+        <joint name="wrist_to_right_gripper_joint" type="revolute">
+            <axis xyz="0 -1 0"/>
+            <limit effort="1.91" lower="0" upper="${pi/2}" velocity="5.51"/>
+            <mimic joint="gripper_joint" multiplier="-1.0" offset="0.0"/>
+            <parent link="wrist_pan_link"/>
+            <child link="right_gripper_link"/>
+            <origin xyz="-0.00999 0.000726 0.018849"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+        <joint name="left_gripper_to_finger_joint" type="revolute">
+            <axis xyz="0 -1 0"/>
+            <limit effort="1.91" lower="0" upper="${pi/2}" velocity="5.51"/>
+            <mimic joint="gripper_joint" multiplier="-1.0" offset="0.0"/>
+            <parent link="left_gripper_link"/>
+            <child link="left_finger_link"/>
+            <origin xyz="0.006823 0.000827 0.053606"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+        <joint name="right_gripper_to_finger_joint" type="revolute">
+            <axis xyz="0 -1 0"/>
+            <limit effort="1.91" lower="${-pi/2}" upper="0" velocity="5.51"/>
+            <mimic joint="gripper_joint" multiplier="1.0" offset="0.0"/>
+            <parent link="right_gripper_link"/>
+            <child link="right_finger_link"/>
+            <origin xyz="-0.006448 0.000827 0.053606"/>
+            <dynamics damping="0.2" friction="0.05"/>
+        </joint>
+
+    </xacro:macro>
+    <xacro:b26_arm is_gazebo="$(arg is_gazebo)"/>
+
+</robot>

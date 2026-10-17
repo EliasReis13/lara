@@ -1,0 +1,1 @@
+adding a txt here just to prevent the rviz folder from not going into the commit

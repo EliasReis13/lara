@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<robot name="navigation" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <!-- NAVIGATION SERIAL PORT -->
+    <xacro:arg name="serial_port" default="/dev/ttyUSB0" />
+
+    <!-- PLUGIN FOR REAL ENVIRONMENT -->
+    <xacro:unless value="$(arg is_gazebo)">
+        <xacro:property name="hardware_plugin" value="navi_firmware/BillHardwareInterface"/>
+    </xacro:unless>
+    
+    <!-- ROS2 BLOCK -->
+    <ros2_control name="BillRobot" type="system">
+        <!-- DEFINING PORT, BAUD RATE AND PLUGIN -->
+        <hardware>
+            <plugin>${hardware_plugin}</plugin>
+            
+            <xacro:unless value="$(arg is_gazebo)">
+                <param name="device">$(arg serial_port)</param>
+                <param name="baud_rate">115200</param>
+            </xacro:unless>
+        </hardware>
+        
+        <!-- WHEEL JOINTS ROS2 INTERFACES -->
+        <joint name="front_left_wheel_joint">
+            <command_interface name="velocity"/>
+            <state_interface name="position"/>
+            <state_interface name="velocity"/>
+        </joint>
+        <joint name="front_right_wheel_joint">
+            <command_interface name="velocity"/>
+            <state_interface name="position"/>
+            <state_interface name="velocity"/>
+        </joint>
+        <joint name="rear_left_wheel_joint">
+            <command_interface name="velocity"/>
+            <state_interface name="position"/>
+            <state_interface name="velocity"/>
+        </joint>
+        <joint name="rear_right_wheel_joint">
+            <command_interface name="velocity"/>
+            <state_interface name="position"/>
+            <state_interface name="velocity"/>
+        </joint>
+    </ros2_control>
+
+</robot>

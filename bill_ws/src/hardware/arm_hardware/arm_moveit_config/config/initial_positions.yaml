@@ -1,0 +1,11 @@
+# Default initial positions for b26_arm's ros2_control fake system
+
+initial_positions:
+  elbow_tilt_to_pan_joint: 0
+  elbow_to_wrist_joint: 1.5
+  elevator_to_base_joint: 0
+  gripper_joint: -0.05
+  shoulder_pan_joint: 1.5707
+  shoulder_pan_to_tilt_joint: 0
+  shoulder_to_elbow_joint: -2.6207
+  wrist_tilt_to_pan_joint: 0

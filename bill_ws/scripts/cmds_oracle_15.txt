@@ -1,0 +1,24 @@
+# 15 comandos padrão para bateria oracle (lara_only.launch.py)
+# Cobre: NAVIGATE, FIND (objeto), FIND (pessoa), COUNT
+# Tempo estimado: ~2 min com speech_seconds_per_word:=0.0
+
+# --- navegação simples ---
+go to the kitchen
+navigate to the living room
+go to the bedroom
+go to the dining room
+go to the shelf
+
+# --- navegação + objeto ---
+go to the shelf and identify the items on it
+find the apple in the kitchen
+tell me how many fruits there are in the kitchen
+navigate to the dining room and identify the objects there
+look for a sponge on the shelf
+
+# --- navegação + pessoa ---
+go to the kitchen and find Samuel
+go to the bedroom and find Alice
+go to the living room and tell me how many people are there
+go to the dining room and find Miguel
+go to the kitchen and find Alice

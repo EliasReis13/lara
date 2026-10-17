@@ -1,0 +1,107 @@
+[project]
+name = "bill"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Your Name",email = "you@example.com"}
+]
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+package-mode = false
+
+dependencies = [
+    "dlib (>=19.24.6)",
+    "empy (==3.3.4)",
+    "cv-bridge (>=1.13.0.post0,<2.0.0)",
+    "catkin-pkg (>=1.0.0,<2.0.0)",
+    "faster-whisper (==1.2.1)",
+    "ctranslate2 (==4.8.1)",
+    "sounddevice (>=0.5.2,<0.6.0)",
+    "wheel (>=0.45.1,<0.46.0)",
+    "webrtcvad (>=2.0.10,<3.0.0)",
+    "pyaudio (>=0.2.14,<0.3.0)",
+    "ultralytics (>=8.3.154,<9.0.0)",
+    "dill (>=0.4.0,<0.4.1)",
+    "python-dotenv (>=1.1.1,<2.0.0)",
+    "ffmpeg (>=1.4,<2.0)",
+    "pydub (>=0.25.1,<0.26.0)",
+    "reportlab (>=4.4.3,<5.0.0)",
+    "playsound (>=1.3.0,<2.0.0)",
+    "pathvalidate>=3.2.0",
+    "piper-tts>=1.3.0",
+    "soundfile (>=0.13.1,<0.14.0)",
+    "transformers (>=4.56.2,<5.0.0)",
+    "sentence-transformers (>=5.1.1,<6.0.0)",
+    # Alinhado ao Unsloth 2026.3.4 / LARA (Phi-3.5-mini 4-bit no G15)
+    "torch (==2.10.0)",
+    "torchvision (>=0.25.0,<0.26.0)",
+    "torchaudio (>=2.10.0,<2.11.0)",
+    "trl (==0.24.0)",
+    "peft (>=0.18.0)",
+    "accelerate (>=0.34.1)",
+    "bitsandbytes (>=0.45.5,!=0.46.0,!=0.48.0)",
+    "xformers (==0.0.34)",
+    # datasets 4.2+/4.3+ compatível com dill 0.4.x e unsloth (!=4.0/4.1,<4.4)
+    "datasets (>=4.2.0,<4.4.0)",
+    "sentencepiece (>=0.2.0)",
+    "tyro",
+    "diffusers",
+    "hf-transfer",
+    "unsloth-zoo (>=2026.3.2)",
+    "py-trees (>=2.2.3)",
+    "requests (>=2.32.5,<3.0.0)",
+    "ollama (>=0.6.0,<0.7.0)",
+    "numpy<2.0.0",
+    "setuptools",
+    "thefuzz (>=0.22.1,<0.23.0)",
+    "python-levenshtein (>=0.27.1,<0.28.0)",
+    "pytesseract (>=0.3.13,<0.4.0)",
+    "tesseract (>=0.1.3,<0.2.0)",
+    "bleak (>=3.0.2,<4.0.0)",
+    "pyserial (>=3.5,<4.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+line-length = 200
+select = ["E", "F", "W", "I"]
+exclude = [
+  "bill_ws/src/openni2_camera",
+  "bill_ws/src/ros2_asus_xtion",
+  "bill_ws/src/octomap_mapping",
+  "bill_ws/src/octomap",
+  "bill_ws/src/twist_stamper",
+  "bill_ws/src/lara",
+  "bill_ws/build",
+  "bill_ws/install",
+  "bill_ws/log",
+  "bill_ws/arduino_lib",
+  "bill_ws/src/hardware/navi_hardware/LSLIDAR_M10_N10_V2.5.2_230110_ROS2/lslidar_driver",
+  "bill_ws/src/hardware/navi_hardware/LSLIDAR_M10_N10_V2.5.2_230110_ROS2/lslidar_msgs",
+  "bill_ws/src/hardware/navi_hardware/rf2o_laser_odometry",
+]
+
+[tool.black]
+line-length = 200
+target-version = ["py310"]
+exclude = '''
+/(
+    bill_ws/src/openni2_camera
+  | bill_ws/src/ros2_asus_xtion
+  | bill_ws/src/octomap_mapping
+  | bill_ws/src/octomap
+  | bill_ws/src/twist_stamper
+  | bill_ws/src/lara
+  | bill_ws/arduino_lib
+  | bill_ws/install
+  | bill_ws/build
+  | bill_ws/log
+  | bill_ws/src/hardware/navi_hardware/LSLIDAR_M10_N10_V2.5.2_230110_ROS2/lslidar_driver
+  | bill_ws/src/hardware/navi_hardware/LSLIDAR_M10_N10_V2.5.2_230110_ROS2/lslidar_msgs
+  | bill_ws/src/hardware/navi_hardware/rf2o_laser_odometry
+)/
+'''

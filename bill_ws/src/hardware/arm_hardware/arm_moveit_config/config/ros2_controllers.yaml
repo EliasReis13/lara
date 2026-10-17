@@ -1,0 +1,45 @@
+# This config file is used by ros2_control
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+
+    gripper_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+arm_controller:
+  ros__parameters:
+    joints:
+      - elevator_to_base_joint
+      - shoulder_pan_joint
+      - shoulder_pan_to_tilt_joint
+      - shoulder_to_elbow_joint
+      - elbow_tilt_to_pan_joint
+      - elbow_to_wrist_joint
+      - wrist_tilt_to_pan_joint
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+    allow_nonzero_velocity_at_trajectory_end: true
+gripper_controller:
+  ros__parameters:
+    joints:
+      - gripper_joint
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+    constraints:
+      stopped_velocity_tolerance: 0.01
+      goal_time: 1.0
+      gripper_joint:
+        trajectory: 0.05
+        goal: 0.02

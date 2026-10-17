@@ -1,0 +1,5 @@
+BoundingBox[] objects
+string target_name
+---
+bool success
+string position_text

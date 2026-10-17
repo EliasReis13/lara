@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<robot name="hri" xmlns:xacro="http://www.ros.org/wiki/xacro"> 
+
+    <!-- GZ SIM HARDWARE PLUGIN -->
+    <xacro:property name="hardware_plugin" value="gz_ros2_control/GazeboSimSystem" />
+
+</robot>    

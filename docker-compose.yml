@@ -1,17 +1,89 @@
 services:
-  lara_env:
-    build: .
-    container_name: lara_bot
-    volumes:
-      - ./src:/root/lara/src
-      - ./archive:/root/lara/archive
-      - ./outputs:/root/lara/outputs
-      - ./models:/root/lara/models
-      - ./entrypoint.sh:/entrypoint.sh:ro
-    env_file:
-      - .env
-    stdin_open: true
+  bill_b26fe:
+    image: bill_b26fe
+    container_name: bill_b26fe
+
+    shm_size: '1gb'
+
+    working_dir: /bill
+
     tty: true
+    stdin_open: true
+    privileged: true
     network_mode: host
-    # Requer nvidia-container-toolkit no host (ver README, secção GPU).
+
+    ulimits:
+      rtprio: 99
+
+    devices:
+      - "/dev/vhci:/dev/vhci"
+      - "/dev/video0:/dev/video0"
+      - "/dev/snd:/dev/snd"
+      - "/dev/dri:/dev/dri"
+      - "/dev/bus/usb:/dev/bus/usb"
+      - "/dev/ttyUSB0:/dev/ttyUSB0"
+      - "/dev/ttyUSB1:/dev/ttyUSB1"
+      - "/dev/ttyUSB2:/dev/ttyUSB2"
+      - "/dev/ttyUSB3:/dev/ttyUSB3"
+      - "/dev/ttyUSB4:/dev/ttyUSB4"
+      - "/dev/ttyUSB5:/dev/ttyUSB5"
+      - "/dev/ttyACM0:/dev/ttyACM0"
+
+    group_add:
+      - audio
+      - video
+
+    cap_add:
+      - NET_ADMIN
+
+    volumes:
+      - .:/bill
+      - /dev:/dev  # monta /dev completo — hot-plug USB funciona sem reiniciar container
+      - ${HOME}/.cache/pypoetry:/root/.cache/pypoetry
+      - ${HOME}/.cache/pip:/root/.cache/pip
+      # Pesos LoRA do LARA (fora do repo; não versionados)
+      - ${LARA_LORA_HOST_PATH:-${HOME}/lara/models/lara_lora_v2}:/bill/bill_ws/src/lara/models/lara_lora_v2:ro
+
+      # PulseAudio socket
+      - ${XDG_RUNTIME_DIR}/pulse/native:${XDG_RUNTIME_DIR}/pulse/native:ro
+      - ~/.config/pulse/cookie:/root/.config/pulse/cookie:ro
+
+      # X11 socket (para GUI)
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+
+      - ${XAUTHORITY:-$HOME/.Xauthority}:/root/.Xauthority:ro
+
+      - /run/user/1000/pulse/native:/run/user/1000/pulse/native
+      - ~/.config/pulse/cookie:/root/.config/pulse/cookie
+      - /var/run/dbus:/var/run/dbus
+
+    environment:
+      - QT_X11_NO_MITSHM=1
+      - DISPLAY=${DISPLAY}
+      - PULSE_SERVER=unix:${XDG_RUNTIME_DIR}/pulse/native
+      - PULSE_SERVER=unix:/run/user/1000/pulse/native
+      - COQUI_TOS_AGREED=1
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_MODELS=/root/.ollama/models
+      - XAUTHORITY=/root/.Xauthority
+      - LARA_WORKSPACE=/bill/bill_ws/src/lara
+      - LARA_GPU_MEM_FRACTION=${LARA_GPU_MEM_FRACTION:-0.90}
+      - LARA_CPU_THREADS=3
+      - LARA_MAX_SEQ_LENGTH=${LARA_MAX_SEQ_LENGTH:-1024}
+      - LARA_LORA_R=8
+      - CPATH=/usr/local/lib/python3.12/dist-packages/numpy/core/include
+      - ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+
+    ports:
+      - "11434:11434"
+
+  bill-gpu:
+    container_name: bill-gpu
+    extends: bill_b26fe
+    profiles: [ "gpu" ]
     gpus: all
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - __NV_PRIME_RENDER_OFFLOAD=1
+      - __GLX_VENDOR_LIBRARY_NAME=nvidia

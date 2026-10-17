@@ -1,0 +1,99 @@
+<?xml version="1.0"?>
+<robot name="bill_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:arg name="is_gazebo" default="false"/>
+    <xacro:arg name="camera_on" default="true"/>
+    <xacro:arg name="use_tray" default="false"/>
+
+    <xacro:include filename="$(find simulation_description)/urdf/bill.gazebo"/> 
+    <xacro:include filename="$(find simulation_description)/urdf/common_properties.xacro"/> 
+    <xacro:include filename="$(find arm_description)/urdf/bill_arm.xacro"/>
+    <xacro:include filename="$(find navi_description)/urdf/bill_navigation.xacro"/> 
+    <xacro:include filename="$(find hri_description)/urdf/bill_hri.xacro"/>
+    <xacro:include filename="$(find cam_description)/urdf/bill_camera.xacro"/>
+
+    <joint name="navi_to_arm" type="fixed">
+        <parent link="base_link"/>
+        <child link="base_arm"/>
+        <origin xyz="0.26237 -0.009013 0.569213" rpy="0 0 ${pi}"/>
+    </joint>
+    
+    <joint name="navi_to_head" type="fixed">
+        <parent link="base_link"/> 
+        <child link="hri_base_link"/>
+        <origin xyz="0.0968 0 1.080179" rpy="0 0 ${pi}"/>
+    </joint>
+
+    <joint name="cam_to_navi" type="fixed">
+        <parent link="base_link"/>
+        <child link="camera_base_link"/>
+        <origin xyz="0.309728 -0.030313 1.01591" rpy="0 0 ${pi}"/>
+    </joint>
+
+    <xacro:if value="$(arg is_gazebo)">
+      <gazebo>
+          <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+              <parameters>$(find navi_bringup)/config/mec_controllers.yaml</parameters>
+              <parameters>$(find arm_control)/config/arm_controllers.yaml</parameters>
+              <parameters>$(find hri_control)/config/hri_controllers.yaml</parameters>
+              <parameters>$(find cam_control)/config/cam_controllers.yaml</parameters>
+          </plugin>
+      </gazebo>
+    </xacro:if>
+
+
+
+    <!-- commands to move parts:
+
+head:
+    ros2 topic pub /hri_controllers/joint_trajectory trajectory_msgs/msg/JointTrajectory "{
+    joint_names: ['shoulder_to_neck_joint'],
+    points: [
+        {
+        positions: [0.5],
+        time_from_start: {sec: 1, nanosec: 0}
+        }
+    ]
+    }" -1
+
+arm:
+    ros2 topic pub /arm_base_controller/joint_trajectory trajectory_msgs/msg/JointTrajectory "{
+  joint_names: [
+    'shoulder_pan_joint',
+    'shoulder_pan_to_tilt_joint',
+    'shoulder_to_elbow_joint',
+    'elbow_tilt_to_pan_joint',
+    'elbow_to_wrist_joint',
+    'wrist_tilt_to_pan_joint'
+  ],
+  points: [
+    {
+      positions: [1.0, 0.0, -1.0, 0.0, 0.0, 0.0],
+      time_from_start: {sec: 2, nanosec: 0}
+    }
+  ]
+}" -1
+
+elevator:
+    ros2 topic pub /elevator_controller/joint_trajectory trajectory_msgs/msg/JointTrajectory "{
+  joint_names: ['elevator_to_base_joint'],
+  points: [{positions: [0.1], time_from_start: {sec: 2, nanosec: 0}}]
+}" -1
+
+gripper:
+    ros2 topic pub /gripper_controller/joint_trajectory trajectory_msgs/msg/JointTrajectory "{
+  joint_names: [
+    'gripper_joint'
+  ],
+  points: [
+    {
+      positions: [-0.5],
+      time_from_start: {sec: 2, nanosec: 0}
+    }
+  ]
+}" -1
+
+cam servo:
+    ros2 topic pub /cam_position_controller/commands std_msgs/msg/Float64MultiArray "{data: [0.5]}" -1 -->
+
+</robot>

@@ -1,0 +1,8 @@
+<library path="navi_drive_controller"> <class name="navi_control/NaviDriveController" 
+         type="mecanum_drive_controller::MecanumDriveController" 
+         base_class_type="controller_interface::ControllerInterface">
+  <description>
+    The mecanum controller transforms linear and angular velocity messages into signals for each wheel(s) for a mecanum drive robot.
+  </description>
+  </class>
+</library>

@@ -1,0 +1,28 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+ 
+    cam_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+    cam_position_controller:
+      type: position_controllers/JointGroupPositionController
+
+cam_controller:
+  ros__parameters:
+    joints:
+      - servo_to_support_joint
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+    write_op_modes: true
+    interface_name: position
+      
+cam_position_controller:
+  ros__parameters:
+    joints: ["servo_to_support_joint"]
+    command_interfaces: ["position"]
+    state_interfaces: ["position", "velocity"]

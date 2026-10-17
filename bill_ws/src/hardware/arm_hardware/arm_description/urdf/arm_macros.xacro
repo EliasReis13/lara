@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <material name="cinza">
+        <color rgba="0.631 0.631 0.631 1"/>
+    </material>
+
+    <xacro:macro name="arm_link_with_mesh" params="name mesh_file color x_col y_col z_col path col_box ixx ixy ixz iyy iyz izz mass">
+        <link name="${name}_link">
+            <visual>
+                <geometry>
+                    <mesh filename="package://${path}_description/meshes/${mesh_file}" scale="1 1 1"/>
+                </geometry>
+                <material name="${color}"/>
+            </visual>
+            <collision>
+                <xacro:if value="${col_box}">
+                    <geometry>
+                        <box size="${x_col} ${y_col} ${z_col}"/>
+                    </geometry>
+                </xacro:if>
+                <xacro:unless value="${col_box}">
+                    <geometry>
+                        <mesh filename="package://${path}_description/meshes/${mesh_file}" scale="1 1 1"/>
+                    </geometry>
+                </xacro:unless>
+            </collision>
+            <inertial>
+                <mass value="0.1"/>
+                <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+            </inertial>
+        </link>
+    </xacro:macro>
+
+
+</robot>

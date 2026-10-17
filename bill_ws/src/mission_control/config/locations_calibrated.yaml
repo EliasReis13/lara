@@ -1,0 +1,42 @@
+# Overlay de poses no frame map (sobrescreve _SIM_DEFAULTS em locations.py).
+# map_x = world_y, map_y = -world_x (spawn world (0,0), yaw π/2).
+# CALIBRAR no RViz se precisar de rigor:
+#   ros2 run mission_control calibrate_locations --ros-args \
+#     -p location_name:=kitchen -p use_sim_time:=true
+frame_id: map
+locations:
+  kitchen:
+    x: 1.4
+    y: 6.5
+    yaw: 1.5708
+    status: ESTIMATE
+  shelf cozinha:
+    x: 1.4
+    y: 6.5
+    yaw: 1.5708
+    status: ESTIMATE
+  living_room:
+    x: 5.6
+    y: 1.3
+    yaw: 0.0
+    status: ESTIMATE
+  bedroom:
+    x: 5.6
+    y: 4.6
+    yaw: 1.5708
+    status: ESTIMATE
+  home:
+    x: 5.6
+    y: 4.6
+    yaw: 1.5708
+    status: ESTIMATE
+  dining_room:
+    x: 2.9
+    y: 0.3
+    yaw: 1.5708
+    status: ESTIMATE
+  table:
+    x: 2.9
+    y: 0.3
+    yaw: 1.5708
+    status: ESTIMATE

@@ -1,0 +1,473 @@
+<?xml version="1.0" encoding="utf-8"?>
+<sdf version="1.7">
+  <world name="default">
+    
+    <!-- Plugins -->
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+
+    <!-- Iluminação -->
+    <light name="sun" type="directional">
+      
+      
+      <cast_shadows>0</cast_shadows>
+      
+      
+      <pose>0 0 10 0 -0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!-- Ground Plane -->
+    <model name="ground_plane">
+      <static>1</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>100 100</size>
+            </plane>
+          </geometry>
+          <surface>
+            <contact>
+              <collide_bitmask>65535</collide_bitmask>
+            </contact>
+            <friction>
+              <ode>
+                <mu>100</mu>
+                <mu2>50</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="visual">
+          <cast_shadows>0</cast_shadows>
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>100 100</size>
+            </plane>
+          </geometry>
+          <material>
+            <script>
+              <uri>file://media/materials/scripts/gazebo.material</uri>
+              <name>Gazebo/Grey</name>
+            </script>
+          </material>
+        </visual>
+        <self_collide>0</self_collide>
+        <enable_wind>0</enable_wind>
+        <kinematic>0</kinematic>
+      </link>
+    </model>
+
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type="adiabatic"/>
+    
+    
+    <physics name="dart_physics" type="dart">
+      
+      
+      <max_step_size>0.001</max_step_size>
+      
+      
+      <real_time_factor>1</real_time_factor>
+      
+      
+      <real_time_update_rate>1000</real_time_update_rate>
+      
+    
+    </physics>
+
+    <scene>
+      <ambient>0.4 0.4 0.4 1</ambient>
+      <background>0.7 0.7 0.7 1</background>
+      <shadows>0</shadows>
+    </scene>
+    <wind/>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <latitude_deg>0</latitude_deg>
+      <longitude_deg>0</longitude_deg>
+      <elevation>0</elevation>
+      <heading_deg>0</heading_deg>
+    </spherical_coordinates>
+    
+    <model name="couch">
+      <static>1</static>
+      <pose>-1.22 7.29 0 0 0 -1.58</pose>
+      <link name="link_couch">
+        <inertial>
+          <mass>50</mass>
+          <inertia>
+            <ixx>0.0001</ixx><ixy>0</ixy><ixz>0</ixz>
+            <iyy>0.0001</iyy><iyz>0</iyz><izz>0.0001</izz>
+          </inertia>
+        </inertial>
+        <collision name="collision_couch">
+          <geometry>
+            <box>
+              <size>1.247 3.975 1.431</size>
+              <origin>0 0 0.7</origin>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual_couch">
+          <geometry>
+            <mesh><uri>model://simulation_description/models/arena_home/meshes/couch.stl</uri></mesh>
+          </geometry>
+          <material>
+            <ambient>0.45 0.25 0.12 1.0</ambient>
+            <diffuse>0.45 0.25 0.12 1.0</diffuse>
+            <specular>0.5 0.5 0.5 1.0</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+    
+    <model name="arena">
+      <static>1</static>
+      <link name="base_link"/>
+      
+      <link name="link_floor">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/floor_part.stl</uri></mesh></geometry>
+          <material><ambient>0.4 0.4 0.4 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/floor_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_grey">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/grey_part.stl</uri></mesh></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/grey_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_white">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/white_part.stl</uri></mesh></geometry>
+          <material><ambient>0.99 0.98 0.97 1</ambient><diffuse>0.99 0.98 0.97 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/white_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_black">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/black_part.stl</uri></mesh></geometry>
+          <material><ambient>0.05 0.05 0.05 1</ambient><diffuse>0.05 0.05 0.05 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/black_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_pilar">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/pilar_part.stl</uri></mesh></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/pilar_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_wallpaper">
+        <visual name="base_visual">
+          <geometry><plane><normal>0 1 0</normal><size>10 2.6</size></plane></geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse><specular>0.4 0.4 0.4 1</specular>
+            <pbr><metal><albedo_map>model://simulation_description/models/arena_home/materials/textures/parede.png</albedo_map></metal></pbr>
+          </material>
+        </visual>
+        <pose>-5 0 1.3 3.14159 0.001593 3.14159</pose>
+        <collision name="collision"><geometry><plane><normal>0 1 0</normal><size>10 2.6</size></plane></geometry></collision>
+      </link>
+
+      <link name="link_wall">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/wall_part.stl</uri></mesh></geometry>
+          <material><ambient>0.4 0.4 0.4 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <pose>0 -0.03 0 0 -0 0</pose>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/wall_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_cama">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/cama_part.stl</uri></mesh></geometry>
+          <material><ambient>0.6 0.353 0.055 1</ambient><diffuse>0.6 0.353 0.055 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/cama_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_travesseiro">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/travesseiro_part.stl</uri></mesh></geometry>
+          <material><ambient>0.302 0.42 0.549 1</ambient><diffuse>0.302 0.42 0.549 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/travesseiro_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_lençol">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/lençol.stl</uri></mesh></geometry>
+          <material><ambient>0.761 0.839 0.925 1</ambient><diffuse>0.761 0.839 0.925 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/lençol.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_lixeira_1">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/lixeira_part.stl</uri></mesh></geometry>
+          <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <pose>-9.3 7.3 0 0 -0 0</pose>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/lixeira_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_lixeira_2">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/lixeira_part.stl</uri></mesh></geometry>
+          <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <pose>-5.65 0.25 0 0 -0 0</pose>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/lixeira_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_mesa">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/mesa_part.stl</uri></mesh></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <pose>0 0 0.03 0 -0 0</pose>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/mesa_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_cadeira">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/cadeira_part.stl</uri></mesh></geometry>
+          <material><ambient>0.99 0.98 0.97 1</ambient><diffuse>0.99 0.98 0.97 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/cadeira_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_escrivaninha">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/escrivaninha_part.stl</uri></mesh></geometry>
+          <material><ambient>0.99 0.98 0.97 1</ambient><diffuse>0.99 0.98 0.97 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/escrivaninha_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_cadeiras">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/cadeiras_part.stl</uri></mesh></geometry>
+          <material><ambient>0.99 0.98 0.97 1</ambient><diffuse>0.99 0.98 0.97 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/cadeiras_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_mesa_jantar">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/mesa_janta_part.stl</uri></mesh></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <pose>0 0 0.03 0 -0 0</pose>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/mesa_janta_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_geladeira">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/geladeira_part.stl</uri></mesh></geometry>
+          <material><ambient>0.99 0.98 0.97 1</ambient><diffuse>0.99 0.98 0.97 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/geladeira_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_tabua">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/tabua_part.stl</uri></mesh></geometry>
+          <material><ambient>0.447 0.243 0 1</ambient><diffuse>0.447 0.243 0 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/tabua_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_lava">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/lava_part.stl</uri></mesh></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/lava_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <link name="link_muro">
+        <visual name="visual">
+          <geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/muro_part.stl</uri></mesh></geometry>
+          <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <collision name="collision"><geometry><mesh><uri>model://simulation_description/models/arena_home/meshes/muro_part.stl</uri></mesh></geometry></collision>
+      </link>
+
+      <!-- Juntas da Arena -->
+      <joint name="joint_floor" type="fixed"><parent>base_link</parent><child>link_floor</child></joint>
+      <joint name="joint_grey" type="fixed"><parent>base_link</parent><child>link_grey</child></joint>
+      <joint name="joint_white" type="fixed"><parent>base_link</parent><child>link_white</child></joint>
+      <joint name="joint_black" type="fixed"><parent>base_link</parent><child>link_black</child></joint>
+      <joint name="joint_pilar" type="fixed"><parent>base_link</parent><child>link_pilar</child></joint>
+      <joint name="joint_wallpaper" type="fixed"><parent>base_link</parent><child>link_wallpaper</child></joint>
+      <joint name="joint_wall" type="fixed"><parent>base_link</parent><child>link_wall</child></joint>
+      <joint name="joint_cama" type="fixed"><parent>base_link</parent><child>link_cama</child></joint>
+      <joint name="joint_lençol" type="fixed"><parent>base_link</parent><child>link_lençol</child></joint>
+      <joint name="joint_travesseiro" type="fixed"><parent>base_link</parent><child>link_travesseiro</child></joint>
+      <joint name="joint_lixeira_1" type="fixed"><parent>base_link</parent><child>link_lixeira_1</child></joint>
+      <joint name="joint_lixeira_2" type="fixed"><parent>base_link</parent><child>link_lixeira_2</child></joint>
+      <joint name="joint_mesa" type="fixed"><parent>base_link</parent><child>link_mesa</child></joint>
+      <joint name="joint_cadeira" type="fixed"><parent>base_link</parent><child>link_cadeira</child></joint>
+      <joint name="joint_cadeiras" type="fixed"><parent>base_link</parent><child>link_cadeiras</child></joint>
+      <joint name="joint_mesa_jantar" type="fixed"><parent>base_link</parent><child>link_mesa_jantar</child></joint>
+      <joint name="joint_escrivaninha" type="fixed"><parent>base_link</parent><child>link_escrivaninha</child></joint>
+      <joint name="joint_geladeira" type="fixed"><parent>base_link</parent><child>link_geladeira</child></joint>
+      <joint name="joint_tabua" type="fixed"><parent>base_link</parent><child>link_tabua</child></joint>
+      <joint name="joint_lava" type="fixed"><parent>base_link</parent><child>link_lava</child></joint>
+      <joint name="joint_muro" type="fixed"><parent>base_link</parent><child>link_muro</child></joint>
+
+      <pose>1.06322 0.003274 0 0 -0 0</pose>
+    </model>
+
+    <model name="apple">
+      <static>0</static>
+      <!-- em cima da bancada-->
+      <pose>0.65 3.5 1.49 0 0 0</pose> 
+      <link name="link_apple">
+        <inertial>
+          <mass>0.15</mass>
+          <inertia>
+            <ixx>0.0001</ixx><ixy>0</ixy><ixz>0</ixz>
+            <iyy>0.0001</iyy><iyz>0</iyz><izz>0.0001</izz>
+          </inertia>
+        </inertial>
+        <collision name="collision_apple">
+          <geometry>
+            <mesh><uri>model://simulation_description/models/arena_home/meshes/apple.stl</uri></mesh>
+          </geometry>
+        </collision>
+        <visual name="visual_apple">
+          <geometry>
+            <mesh><uri>model://simulation_description/models/arena_home/meshes/apple.stl</uri></mesh>
+          </geometry>
+          <material>
+            <ambient>0.8 0.0 0.0 1.0</ambient> <!-- Cor Vermelha -->
+            <diffuse>0.8 0.0 0.0 1.0</diffuse>
+            <specular>0.5 0.5 0.5 1.0</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="mug">
+      <static>0</static>
+      <pose>0.65 3.7 1.49 0 0 0</pose> 
+      <link name="link_mug">
+        <inertial>
+          <mass>0.2</mass>
+          <inertia>
+            <ixx>0.00015</ixx><ixy>0</ixy><ixz>0</ixz>
+            <iyy>0.00015</iyy><iyz>0</iyz><izz>0.0001</izz>
+          </inertia>
+        </inertial>
+        <collision name="collision_mug">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh><uri>model://simulation_description/models/arena_home/meshes/mug.stl</uri></mesh>
+          </geometry>
+        </collision>
+        <visual name="visual_mug">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh><uri>model://simulation_description/models/arena_home/meshes/mug.stl</uri></mesh>
+          </geometry>
+          <material>
+            <ambient>1.0 1.0 1.0 1.0</ambient>
+            <diffuse>1.0 1.0 1.0 1.0</diffuse>
+            <specular>0.5 0.5 0.5 1.0</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="bottle">
+      <static>0</static>
+      <pose>0.65 3.3 1.49 0 0 0</pose> 
+      <link name="link_bottle">
+        <inertial>
+          <mass>0.5</mass>
+          <inertia>
+            <ixx>0.001</ixx><ixy>0</ixy><ixz>0</ixz>
+            <iyy>0.001</iyy><iyz>0</iyz><izz>0.0005</izz>
+          </inertia>
+        </inertial>
+        <collision name="collision_bottle">
+          <geometry>
+            <mesh><uri>model://simulation_description/models/arena_home/meshes/bottle.stl</uri></mesh>
+          </geometry>
+        </collision>
+        <visual name="visual_bottle">
+          <geometry>
+            <mesh><uri>model://simulation_description/models/arena_home/meshes/bottle.stl</uri></mesh>
+          </geometry>
+          <material>
+            <ambient>0.0 0.4 0.7 1.0</ambient> <!-- Azul translúcido de garrafa -->
+            <diffuse>0.0 0.4 0.7 1.0</diffuse>
+            <specular>0.6 0.6 0.6 1.0</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- TELEMETRIA DE ESTADO (Apenas para posições iniciais padrão) -->
+    <state world_name="default">
+      <sim_time>112 509000000</sim_time>
+      <real_time>112 753417750</real_time>
+      <wall_time>1741983636 857809846</wall_time>
+      <iterations>112509</iterations>
+      
+      <model name="arena">
+        <pose>1.06322 0.003274 0 0 -0 0</pose>
+        <scale>1 1 1</scale>
+        <link name="base_link"><pose>1.06322 0.003274 0 0 -0 0</pose></link>
+        <link name="link_floor"><pose>1.06322 0.003274 0 0 -0 0</pose></link>
+        <link name="link_mesa_jantar"><pose>1.06322 0.003274 0.03 0 -0 0</pose></link>
+      </model>
+
+      <model name="ground_plane">
+        <pose>0 0 0 0 -0 0</pose>
+        <scale>1 1 1</scale>
+      </model>
+
+      <light name="sun">
+        <pose>0 0 10 0 -0 0</pose>
+      </light>
+    </state>
+    
+    <gui fullscreen="0">
+      <camera name="user_camera">
+        <pose>8.38492 7.08532 6.62904 0 0.491643 -2.23499</pose>
+        <view_controller>orbit</view_controller>
+        <projection_type>perspective</projection_type>
+      </camera>
+    </gui>
+    
+  </world>
+</sdf>

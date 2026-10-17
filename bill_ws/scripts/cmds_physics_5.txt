@@ -1,0 +1,9 @@
+# 5 comandos distintos para bateria com física (sim_lara_vision.launch.py)
+# Cobre NAVIGATE, FIND e COUNT com Nav2 real
+# Tempo estimado: 10–60 min dependendo do RTF do Gazebo
+
+go to the kitchen
+go to the shelf and identify the items on it
+go to the kitchen and find Samuel
+navigate to the bedroom and tell me how many people are there
+go to the living room and identify the objects there

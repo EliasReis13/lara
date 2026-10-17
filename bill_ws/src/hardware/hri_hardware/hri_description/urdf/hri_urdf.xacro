@@ -1,0 +1,87 @@
+<?xml version="1.0"?>
+<robot name="hri" xmlns:xacro="http://www.ros.org/wiki/xacro">  
+
+    <xacro:macro name="bill_head">
+        
+        <!-- HRI LINKS -->
+        <link name="hri_base_link"/>
+
+        <xacro:link_with_mesh 
+            name="bill_shoulder"
+            mesh_file="shoulder.stl"
+            color="grey"
+            x_col="0.150755"
+            y_col="0.3"
+            z_col="0.14"
+            path="hri"
+            col_box="true"
+            ixx="0.0137" ixy="0.0" ixz="0.0" iyy="0.005291" iyz="0.0" izz="0.014091"
+            mass="0.5"/>
+
+        <xacro:link_with_mesh 
+            name="bill_neck"
+            mesh_file="neck.stl"
+            color="grey"
+            x_col="0.041858"
+            y_col="0.04"
+            z_col="0.056772"
+            path="hri"
+            col_box="true"
+            ixx="0.00008" ixy="0.0" ixz="0.0" iyy="0.000083" iyz="0.0" izz="0.000056"
+            mass="0.08"/>
+
+        <xacro:link_with_mesh 
+            name="bill_collar"
+            mesh_file="collar.stl"
+            color="grey"
+            x_col="0.087879"
+            y_col="0.041854 "
+            z_col="0.05"
+            path="hri"
+            col_box="true"
+            ixx="0.000035" ixy="0.0" ixz="0.0" iyy="0.000085" iyz="0.0" izz="0.000079"
+            mass="0.05"/>
+
+        <xacro:link_with_mesh 
+            name="bill_head"
+            mesh_file="head.stl"
+            color="grey"
+            x_col="0.149902"
+            y_col="0.261784"
+            z_col="0.150206"
+            path="hri"
+            col_box="true"
+            ixx="0.011387" ixy="0.0" ixz="0.0" iyy="0.005629" iyz="0.0" izz="0.011375"
+            mass="0.7"/>
+
+        <!-- HRI JOINTS -->
+        <joint name="base_to_shoulder_joint" type="fixed">
+            <parent link="hri_base_link"/>
+            <child link="bill_shoulder_link"/>
+            <origin xyz="0 0 0"/>
+        </joint>
+
+        <joint name="shoulder_to_collar_joint" type="fixed">
+            <parent link="bill_shoulder_link"/>
+            <child link="bill_collar_link"/>
+            <origin xyz="0 0 0.045"/>
+        </joint>
+
+        <joint name="shoulder_to_neck_joint" type="revolute">
+            <axis xyz="0 0 1"/>
+            <limit effort="1000.0" lower="-1.248" upper="1.248" velocity="0.5"/>
+            <parent link="bill_shoulder_link"/>
+            <child link="bill_neck_link"/>
+            <origin xyz="-0.0015344 0 0.062907"/>
+        </joint>
+
+        <joint name="neck_to_hri_joint" type="fixed">
+            <parent link="bill_neck_link"/>
+            <child link="bill_head_link"/>
+            <origin xyz="-0.027247 0 0.075751" rpy="0 -0.3 0"/>
+        </joint>
+
+    </xacro:macro>
+    <xacro:bill_head/>
+
+</robot>

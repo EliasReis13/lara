@@ -1,0 +1,25 @@
+# MoveIt uses this configuration for controller management
+
+moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControllerManager
+
+moveit_simple_controller_manager:
+  controller_names:
+    - arm_controller
+    - gripper_controller
+
+  arm_controller:
+    type: FollowJointTrajectory
+    action_ns: follow_joint_trajectory 
+    joints:
+      - elevator_to_base_joint
+      - shoulder_pan_joint
+      - shoulder_pan_to_tilt_joint
+      - shoulder_to_elbow_joint
+      - elbow_tilt_to_pan_joint
+      - elbow_to_wrist_joint
+      - wrist_tilt_to_pan_joint
+  gripper_controller:
+    type: FollowJointTrajectory
+    action_ns: follow_joint_trajectory 
+    joints:
+      - gripper_joint

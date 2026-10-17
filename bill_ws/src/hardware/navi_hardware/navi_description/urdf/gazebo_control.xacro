@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<robot name="navigation" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <!-- PLUGIN FOR SIMULATION -->
+    <xacro:property name="hardware_plugin" value="gz_ros2_control/GazeboSimSystem"/>
+
+    <!-- PLUGINS FOR GAZEBO -->
+    <gazebo reference="laser_link">
+
+            <!-- LIDAR GZ SIM PLUGIN -->
+            <sensor name="laser" type="gpu_lidar">
+                <pose>0 0 0 0 0 0</pose>
+                <visualize>false</visualize>
+                <update_rate>10</update_rate>
+                <topic>scan</topic>
+                <gz_frame_id>laser_link</gz_frame_id>
+                <lidar>
+                    <scan>
+                        <horizontal>
+                            <samples>220</samples>
+                            <resolution>1</resolution>
+                            <min_angle>-1.919862</min_angle>
+                            <max_angle>1.919862</max_angle>
+                        </horizontal>
+                    </scan>
+                    <range>
+                        <min>0.3</min>
+                        <max>12.0</max>
+                        <resolution>0.01</resolution>
+                    </range>
+                </lidar>
+            </sensor>
+            <disableFixedJointLumping>false</disableFixedJointLumping> 
+            <preserveFixedJoint>false</preserveFixedJoint>
+    </gazebo>
+
+</robot>

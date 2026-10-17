@@ -1,0 +1,20 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    hri_controllers:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+
+hri_controllers:
+  ros__parameters:
+    joints: ["shoulder_to_neck_joint"]
+
+    command_interfaces: ["position", "velocity"]
+
+    state_interfaces: ["position", "velocity"]
+
+    allow_partial_joints_goal: true 

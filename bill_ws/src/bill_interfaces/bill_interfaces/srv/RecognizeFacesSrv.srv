@@ -1,0 +1,8 @@
+---
+string[] recognized_names
+int32[] x_positions
+int32[] y_positions
+int32[] widths
+int32[] heights
+string[] image_paths
+string[] individual_image_path
