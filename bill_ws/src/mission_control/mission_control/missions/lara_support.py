@@ -137,13 +137,16 @@ LOCATION_ALIASES: Dict[str, str] = {
     'quarto': 'bedroom',
     'home': 'bedroom',
     'start': 'instruction_point',
-    # roxo — sala de jantar
+    # roxo — sala de jantar (office = GPSR / cmds E3 → mesma pose)
     'dining room': 'dining_room',
     'diningroom': 'dining_room',
     'sala de jantar': 'dining_room',
     'jantar': 'dining_room',
     'table': 'dining_room',
     'mesa': 'dining_room',
+    'office': 'dining_room',
+    'escritorio': 'dining_room',
+    'escritório': 'dining_room',
     'desk': 'mesa_nav',
     'escrivaninha': 'mesa_nav',
     'entrance': 'entrance_door',

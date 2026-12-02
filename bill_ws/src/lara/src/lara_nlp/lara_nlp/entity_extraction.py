@@ -45,7 +45,7 @@ _FOLLOW_PERSON_RE = re.compile(
 )
 
 _MEET_IN_RE = re.compile(
-    r"\bmeet\s+(\w+)\s+in\s+(?:the\s+)?(.+?)(?:\s*[,.]|$)",
+    r"\bmeet\s+(\w+)\s+(?:in|at)\s+(?:the\s+)?(.+?)(?:\s*[,.]|$)",
     re.IGNORECASE,
 )
 
@@ -253,10 +253,16 @@ def fix_person_location_fields(
 #: Intents de percepção cujo alvo/local a camada simbólica pode completar.
 PERCEPTION_INTENTS = frozenset({"FIND", "COUNT", "REPORT_INFO"})
 
+#: Intents físicos cujos slots obrigatórios também podem ser completados
+#: a partir do texto do comando quando o LLM os deixa ``null``.
+PHYSICAL_SLOT_INTENTS = frozenset({"ESCORT", "GRASP", "BRING", "ANSWER_QUESTION"})
+
 #: Alvo genérico "tudo o que estiver visível" ("identify the items").
 GENERIC_OBJECTS_TOKEN = "objects"
 #: Alvo genérico de pessoas ("how many people are there").
 PEOPLE_TOKEN = "people"
+#: Pessoa genérica para ESCORT/ANSWER sem nome próprio ("the person pointing").
+PERSON_TOKEN = "person"
 
 _GENERIC_OBJECT_WORDS = frozenset({
     "item", "items", "object", "objects", "thing", "things",
@@ -267,18 +273,127 @@ _PERSON_WORDS = frozenset({
 })
 
 
+def _object_candidates(vocab: Dict[str, Set[str]]) -> Dict[str, str]:
+    """Mapa normalizado → canónico de objetos + categorias GPSR."""
+    candidates = dict(vocab.get("objects_canonical", {}))
+    for cat_norm, cat in vocab.get("categories_canonical", {}).items():
+        candidates[cat_norm] = cat
+    return candidates
+
+
+def _fill_locations_from_entities(
+    out: Dict[str, Any],
+    entities: Dict[str, Optional[str]],
+    rules: List[str],
+) -> None:
+    """Copia locais de ``entities`` para slots ainda nulos em ``out``."""
+    if not out.get("source_location") and entities.get("source_location"):
+        out["source_location"] = entities["source_location"]
+        rules.append("source_from_command")
+    if not out.get("destination_location") and entities.get("destination_location"):
+        out["destination_location"] = entities["destination_location"]
+        rules.append("destination_from_entities")
+
+
+def _complete_escort_slots(
+    command: str,
+    out: Dict[str, Any],
+    vocab: Dict[str, Set[str]],
+) -> List[str]:
+    """Preenche ``target_person`` / locais em ESCORT a partir do comando."""
+    rules: List[str] = []
+    entities = extract_entities(command, vocab)
+    _fill_locations_from_entities(out, entities, rules)
+
+    if out.get("target_person"):
+        return rules
+
+    if entities.get("target_person"):
+        out["target_person"] = entities["target_person"]
+        rules.append("escort_person_from_command")
+        return rules
+
+    person = _find_phrase(command, vocab.get("people_canonical", {}))
+    if person:
+        out["target_person"] = person
+        rules.append("escort_person_from_command")
+        return rules
+
+    words = set(_normalize_match(command).split())
+    if words & _PERSON_WORDS:
+        out["target_person"] = PERSON_TOKEN
+        rules.append("escort_generic_person")
+    return rules
+
+
+def _complete_object_intent_slots(
+    command: str,
+    out: Dict[str, Any],
+    vocab: Dict[str, Set[str]],
+    rule_prefix: str,
+) -> List[str]:
+    """Preenche ``target_object`` / locais para GRASP ou BRING."""
+    rules: List[str] = []
+    entities = extract_entities(command, vocab)
+    _fill_locations_from_entities(out, entities, rules)
+
+    if out.get("target_object"):
+        return rules
+
+    if entities.get("target_object"):
+        out["target_object"] = entities["target_object"]
+        rules.append(f"{rule_prefix}_object_from_command")
+        return rules
+
+    found = _find_phrase(command, _object_candidates(vocab))
+    if found:
+        out["target_object"] = found
+        rules.append(f"{rule_prefix}_object_from_command")
+    return rules
+
+
+def _complete_answer_question_slots(
+    command: str,
+    out: Dict[str, Any],
+    vocab: Dict[str, Set[str]],
+) -> List[str]:
+    """Preenche ``target_person`` em ANSWER_QUESTION a partir do comando."""
+    rules: List[str] = []
+    entities = extract_entities(command, vocab)
+    _fill_locations_from_entities(out, entities, rules)
+
+    if out.get("target_person"):
+        return rules
+
+    if entities.get("target_person"):
+        out["target_person"] = entities["target_person"]
+        rules.append("answer_person_from_command")
+        return rules
+
+    person = _find_phrase(command, vocab.get("people_canonical", {}))
+    if person:
+        out["target_person"] = person
+        rules.append("answer_person_from_command")
+        return rules
+
+    words = set(_normalize_match(command).split())
+    if words & _PERSON_WORDS:
+        out["target_person"] = PERSON_TOKEN
+        rules.append("answer_generic_person")
+    return rules
+
+
 def complete_perception_slots(
     command: str,
     plan: Dict[str, Any],
     vocab: Optional[Dict[str, Set[str]]] = None,
 ) -> Tuple[Dict[str, Any], List[str]]:
-    """Completa alvo e local de intents de percepção a partir do comando.
+    """Completa slots omitidos pelo LLM a partir do texto do comando.
 
-    O LoRA tende a: deixar o alvo nulo em "how many people are there";
-    devolver frases ("object on the shelf") ou objetos inventados ("OIL")
-    para pedidos de inventário; e não preencher o local quando o comando
-    é "go to the shelf and identify...". Cada correção só usa evidência
-    lexical do próprio comando.
+    Cobre intents de percepção (FIND/COUNT/REPORT_INFO), NAVIGATE e
+    intents físicos (ESCORT/GRASP/BRING/ANSWER_QUESTION). Cada correção
+    só usa evidência lexical do próprio comando — nunca inventa entidades
+    fora do vocabulário GPSR ou de tokens genéricos explícitos.
 
     Em NAVIGATE só o destino é completado ("go to the bedroom" às vezes
     volta sem local nenhum).
@@ -286,20 +401,76 @@ def complete_perception_slots(
     Returns:
         ``(plano, regras_aplicadas)``; o plano original não é alterado.
     """
+    if vocab is None:
+        vocab = load_vocabulary()
+
     intent = plan.get("intent")
     if intent == "NAVIGATE":
         if plan.get("source_location") or plan.get("destination_location"):
             return plan, []
         place = _place_from_command(command, vocab)
         if not place:
-            return plan, []
+            # Último recurso: extract_entities (from/to, in/at).
+            entities = extract_entities(command, vocab)
+            place = (
+                entities.get("destination_location")
+                or entities.get("source_location")
+            )
+            if not place:
+                return plan, []
+            return (
+                {**plan, "destination_location": place},
+                ["destination_from_entities"],
+            )
         return {**plan, "destination_location": place}, ["destination_from_command"]
+
+    if intent == "ESCORT":
+        out = dict(plan)
+        rules = _complete_escort_slots(command, out, vocab)
+        return (out, rules) if rules else (plan, [])
+
+    if intent == "GRASP":
+        out = dict(plan)
+        rules = _complete_object_intent_slots(command, out, vocab, "grasp")
+        return (out, rules) if rules else (plan, [])
+
+    if intent == "BRING":
+        out = dict(plan)
+        rules = _complete_object_intent_slots(command, out, vocab, "bring")
+        return (out, rules) if rules else (plan, [])
+
+    if intent == "ANSWER_QUESTION":
+        out = dict(plan)
+        rules = _complete_answer_question_slots(command, out, vocab)
+        return (out, rules) if rules else (plan, [])
+
     if intent not in PERCEPTION_INTENTS:
         return plan, []
+
     out = dict(plan)
     rules: List[str] = []
     norm_cmd = _normalize_match(command)
     words = set(norm_cmd.split())
+
+    # Nome próprio / objeto concreto omitidos pelo LLM.
+    if not out.get("target_person") and not out.get("target_object"):
+        entities = extract_entities(command, vocab)
+        if entities.get("target_person"):
+            out["target_person"] = entities["target_person"]
+            rules.append("person_from_command")
+        elif entities.get("target_object"):
+            out["target_object"] = entities["target_object"]
+            rules.append("object_from_command")
+        else:
+            person = _find_phrase(command, vocab.get("people_canonical", {}))
+            if person:
+                out["target_person"] = person
+                rules.append("person_from_command")
+            else:
+                found_obj = _find_phrase(command, _object_candidates(vocab))
+                if found_obj:
+                    out["target_object"] = found_obj
+                    rules.append("object_from_command")
 
     obj = out.get("target_object")
     if obj:
@@ -324,14 +495,18 @@ def complete_perception_slots(
         if place:
             out["source_location"] = place
             rules.append("location_from_command")
+        else:
+            entities = extract_entities(command, vocab)
+            _fill_locations_from_entities(out, entities, rules)
 
-    return out, rules
+    return (out, rules) if rules else (plan, [])
 
 
 def _place_from_command(
     command: str,
     vocab: Optional[Dict[str, Set[str]]] = None,
 ) -> Optional[str]:
+    """Local/cômodo mais longo citado no comando (rooms + locations)."""
     if vocab is None:
         vocab = load_vocabulary()
     places = {

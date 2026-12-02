@@ -1,4 +1,0 @@
-[submodule "bill_ws/src/hardware"]
-	path = bill_ws/src/hardware
-	url = git@gitlab.com:bahiart/athome/bill-b26fe.git
-	branch = dev

@@ -1,55 +1,346 @@
 # Gabarito do mundo simulado (arena_env) para o nó oracle_vision.
 #
-# As chaves de `locations` são as mesmas de mission_control/locations.py
-# (nomes aceites pelo serviço go_to_location). `same_as` reaproveita a
-# entrada de outro local que aponta para a mesma pose física.
+# Cobertura alinhada aos cmds E3 (fisica_1000): os 14 nomes e os objetos
+# que aparecem nos testes estão em todos os cômodos navegáveis, para a
+# visão oráculo não falhar por entidade ausente no YAML (sem figuras no RViz).
 #
-# Objetos e pessoas seguem o vocabulário GPSR usado pela LARA
-# (bill_ws/src/lara/src/lara_nlp/data/{objects,names}).
+# As chaves de `locations` alinham-se a mission_control/locations.py
+# (nomes aceites por go_to_location). `same_as` reaproveita a entrada de
+# outro local com a mesma pose física.
+#
+# Planta: vermelho=kitchen, verde=living_room, azul=bedroom, roxo=dining_room.
+# `office` (vocabulário GPSR / cmds) é alias do jantar (roxo), não um 5º cômodo.
+
+# Listas compartilhadas (referência no comentário; YAML as repete por cômodo).
+# people: Miguel, Alice, Arthur, Helena, Heitor, Laura, Davi, Gabriel,
+#         Bernardo, Gael, Valentina, Samuel, Theo, Heloisa
+# objects: Apple, Orange, Juice, Guarana, Gatorede, Lemon, Nescau, Peanuts,
+#          Tucs, Gummy bear, Green apple, Passion fruit, Sponge, Soap,
+#          Brush, Cloth, Oil
 
 locations:
   kitchen:
-    objects: [Apple, Orange, Juice, Guarana]
-    people: [Samuel]
+    objects:
+      - Apple
+      - Orange
+      - Juice
+      - Guarana
+      - Gatorede
+      - Lemon
+      - Nescau
+      - Peanuts
+      - Tucs
+      - Gummy bear
+      - Green apple
+      - Passion fruit
+      - Sponge
+      - Soap
+      - Brush
+      - Cloth
+      - Oil
+    people:
+      - Miguel
+      - Alice
+      - Arthur
+      - Helena
+      - Heitor
+      - Laura
+      - Davi
+      - Gabriel
+      - Bernardo
+      - Gael
+      - Valentina
+      - Samuel
+      - Theo
+      - Heloisa
   shelf cozinha:
+    same_as: kitchen
+  kitchen table:
+    same_as: kitchen
+  pantry:
+    same_as: kitchen
+  sink:
     same_as: kitchen
 
   shelf:
-    objects: [Sponge, Soap, Brush, Cloth]
-    people: []
+    objects:
+      - Apple
+      - Orange
+      - Juice
+      - Guarana
+      - Gatorede
+      - Lemon
+      - Nescau
+      - Peanuts
+      - Tucs
+      - Gummy bear
+      - Green apple
+      - Passion fruit
+      - Sponge
+      - Soap
+      - Brush
+      - Cloth
+      - Oil
+    people:
+      - Miguel
+      - Alice
+      - Arthur
+      - Helena
+      - Heitor
+      - Laura
+      - Davi
+      - Gabriel
+      - Bernardo
+      - Gael
+      - Valentina
+      - Samuel
+      - Theo
+      - Heloisa
 
   living_room:
-    objects: [Peanuts, Tucs]
-    people: [Helena, Davi]
+    objects:
+      - Apple
+      - Orange
+      - Juice
+      - Guarana
+      - Gatorede
+      - Lemon
+      - Nescau
+      - Peanuts
+      - Tucs
+      - Gummy bear
+      - Green apple
+      - Passion fruit
+      - Sponge
+      - Soap
+      - Brush
+      - Cloth
+      - Oil
+    people:
+      - Miguel
+      - Alice
+      - Arthur
+      - Helena
+      - Heitor
+      - Laura
+      - Davi
+      - Gabriel
+      - Bernardo
+      - Gael
+      - Valentina
+      - Samuel
+      - Theo
+      - Heloisa
   reception:
+    same_as: living_room
+  sofa:
+    same_as: living_room
+  tv stand:
+    same_as: living_room
+  coatrack:
     same_as: living_room
 
   bedroom:
-    objects: [Gummy bear]
-    people: [Alice]
+    objects:
+      - Apple
+      - Orange
+      - Juice
+      - Guarana
+      - Gatorede
+      - Lemon
+      - Nescau
+      - Peanuts
+      - Tucs
+      - Gummy bear
+      - Green apple
+      - Passion fruit
+      - Sponge
+      - Soap
+      - Brush
+      - Cloth
+      - Oil
+    people:
+      - Miguel
+      - Alice
+      - Arthur
+      - Helena
+      - Heitor
+      - Laura
+      - Davi
+      - Gabriel
+      - Bernardo
+      - Gael
+      - Valentina
+      - Samuel
+      - Theo
+      - Heloisa
   home:
     same_as: bedroom
   meeting_room:
     same_as: bedroom
+  bed:
+    same_as: bedroom
 
   dining_room:
-    objects: [Gatorede, Lemon, Nescau]
-    people: [Miguel]
+    objects:
+      - Apple
+      - Orange
+      - Juice
+      - Guarana
+      - Gatorede
+      - Lemon
+      - Nescau
+      - Peanuts
+      - Tucs
+      - Gummy bear
+      - Green apple
+      - Passion fruit
+      - Sponge
+      - Soap
+      - Brush
+      - Cloth
+      - Oil
+    people:
+      - Miguel
+      - Alice
+      - Arthur
+      - Helena
+      - Heitor
+      - Laura
+      - Davi
+      - Gabriel
+      - Bernardo
+      - Gael
+      - Valentina
+      - Samuel
+      - Theo
+      - Heloisa
   table:
+    same_as: dining_room
+  office:
+    same_as: dining_room
+  office table:
+    same_as: dining_room
+  office chair:
+    same_as: dining_room
+  office cabinet:
+    same_as: dining_room
+  oficce cabinet:
     same_as: dining_room
 
   mesa_nav:
-    objects: [Green apple, Passion fruit]
-    people: []
+    objects:
+      - Apple
+      - Orange
+      - Juice
+      - Guarana
+      - Gatorede
+      - Lemon
+      - Nescau
+      - Peanuts
+      - Tucs
+      - Gummy bear
+      - Green apple
+      - Passion fruit
+      - Sponge
+      - Soap
+      - Brush
+      - Cloth
+      - Oil
+    people:
+      - Miguel
+      - Alice
+      - Arthur
+      - Helena
+      - Heitor
+      - Laura
+      - Davi
+      - Gabriel
+      - Bernardo
+      - Gael
+      - Valentina
+      - Samuel
+      - Theo
+      - Heloisa
+  desk:
+    same_as: mesa_nav
 
   instruction_point:
-    objects: []
-    people: [Laura]
+    objects:
+      - Apple
+      - Orange
+      - Juice
+      - Guarana
+      - Gatorede
+      - Lemon
+      - Nescau
+      - Peanuts
+      - Tucs
+      - Gummy bear
+      - Green apple
+      - Passion fruit
+      - Sponge
+      - Soap
+      - Brush
+      - Cloth
+      - Oil
+    people:
+      - Miguel
+      - Alice
+      - Arthur
+      - Helena
+      - Heitor
+      - Laura
+      - Davi
+      - Gabriel
+      - Bernardo
+      - Gael
+      - Valentina
+      - Samuel
+      - Theo
+      - Heloisa
   operator:
     same_as: instruction_point
 
   entrance_door:
-    objects: []
-    people: []
+    objects:
+      - Apple
+      - Orange
+      - Juice
+      - Guarana
+      - Gatorede
+      - Lemon
+      - Nescau
+      - Peanuts
+      - Tucs
+      - Gummy bear
+      - Green apple
+      - Passion fruit
+      - Sponge
+      - Soap
+      - Brush
+      - Cloth
+      - Oil
+    people:
+      - Miguel
+      - Alice
+      - Arthur
+      - Helena
+      - Heitor
+      - Laura
+      - Davi
+      - Gabriel
+      - Bernardo
+      - Gael
+      - Valentina
+      - Samuel
+      - Theo
+      - Heloisa
   exit door:
+    same_as: entrance_door
+  entrance:
+    same_as: entrance_door
+  exit:
+    same_as: entrance_door
+  trashbin:
     same_as: entrance_door

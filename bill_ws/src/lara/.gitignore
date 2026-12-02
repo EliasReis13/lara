@@ -59,3 +59,9 @@ Thumbs.db
 *.swo
 *~
 
+
+# Outputs / resultados de experimentos (mantidos apenas localmente)
+outputs/
+src/lara_nlp/grafico_*.png
+src/lara_nlp/pizza_*.png
+src/lara_nlp/resultados_*.csv

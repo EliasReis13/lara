@@ -62,6 +62,7 @@ from lara_nlp.entity_extraction import (
     complete_perception_slots,
     fix_person_location_fields,
     load_vocabulary,
+    split_compound_command,
 )
 from lara_nlp.hardware_profile import MAX_SEQ_LENGTH, apply_hardware_limits
 from lara_nlp.intent_refinement import refine_intent
@@ -316,12 +317,41 @@ class LaraInterpretationNode(Node):
                     f"(regra '{rule}')."
                 )
 
-            if not is_compound_plan(strict_plan):
+            # Fallback simbólico no plano (simples ou primário de composto).
+            # O LoRA costuma classificar o intent e deixar slots null.
+            llm_raw = strict_plan.get("intent_llm_raw")
+            if is_compound_plan(strict_plan):
+                parts = split_compound_command(command)
+                subs = [
+                    sub for sub in (strict_plan.get("plans") or [])
+                    if isinstance(sub, dict)
+                ]
+                filled_subs = []
+                all_sub_rules: list = []
+                for idx, sub in enumerate(subs):
+                    part_text = parts[idx] if idx < len(parts) else command
+                    filled, sub_rules = complete_perception_slots(
+                        part_text, sub, self._vocab)
+                    filled_subs.append(filled)
+                    all_sub_rules.extend(sub_rules)
+                if filled_subs:
+                    strict_plan = {
+                        **filled_subs[0],
+                        "plans": filled_subs,
+                    }
+                    if llm_raw is not None:
+                        strict_plan["intent_llm_raw"] = llm_raw
+                if all_sub_rules:
+                    self.get_logger().info(
+                        f"Slots completados (sub-planos): {all_sub_rules}."
+                    )
+            else:
                 strict_plan, slot_rules = complete_perception_slots(
                     command, strict_plan, self._vocab)
                 if slot_rules:
                     self.get_logger().info(
-                        f"Slots completados: {slot_rules}.")
+                        f"Slots completados: {slot_rules}."
+                    )
 
             emit_trace(
                 self,

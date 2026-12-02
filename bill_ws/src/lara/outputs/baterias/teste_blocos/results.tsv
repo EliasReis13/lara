@@ -1,5 +1,0 @@
-bloco	indice	resultado	tempo_s	comando
-01	1	SUCCESS mission_id=1	8.5	go to the kitchen
-01	2	SUCCESS mission_id=2	6.5	navigate to the bedroom
-02	3	SUCCESS mission_id=1	7.1	go to the living room
-02	4	FAILURE mission_id=2	5.4	Tell me how many fruits there are on the tv stand

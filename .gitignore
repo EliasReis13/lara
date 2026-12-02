@@ -59,3 +59,11 @@ Thumbs.db
 *.swp
 *.swo
 *~
+# Treinamento LARA
+**/.lara_models
+# Outputs / resultados de experimentos (mantidos apenas localmente)
+outputs/
+**/lara/outputs/
+**/lara_nlp/grafico_*.png
+**/lara_nlp/pizza_*.png
+**/lara_nlp/resultados_*.csv

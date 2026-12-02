@@ -16,6 +16,7 @@
 from lara_nlp.entity_extraction import (
     GENERIC_OBJECTS_TOKEN,
     PEOPLE_TOKEN,
+    PERSON_TOKEN,
     build_plan_from_command,
     complete_perception_slots,
     fix_person_location_fields,
@@ -128,3 +129,45 @@ def test_navigate_without_location_gets_destination():
     plan, rules = complete_perception_slots("go to the bedroom", _llm_plan("NAVIGATE"))
     assert plan["destination_location"] == "bedroom"
     assert rules == ["destination_from_command"]
+
+
+def test_escort_fills_named_person_and_locations():
+    """ESCORT com slots null recupera pessoa e locais do comando."""
+    plan, rules = complete_perception_slots(
+        "Follow Samuel from the sink to the kitchen",
+        _llm_plan("ESCORT"),
+    )
+    assert plan["target_person"] == "Samuel"
+    assert plan["source_location"] == "sink"
+    assert plan["destination_location"] == "kitchen"
+    assert "escort_person_from_command" in rules
+
+
+def test_escort_generic_person_when_unnamed():
+    """ESCORT sem nome próprio usa token genérico 'person'."""
+    plan, rules = complete_perception_slots(
+        "Lead the person pointing to the right from the exit to the kitchen",
+        _llm_plan("ESCORT", source_location="exit", destination_location="kitchen"),
+    )
+    assert plan["target_person"] == PERSON_TOKEN
+    assert "escort_generic_person" in rules
+
+
+def test_grasp_fills_object_from_command():
+    """GRASP com target_object null recupera o objeto do texto."""
+    plan, rules = complete_perception_slots(
+        "Grasp the Apple from the kitchen",
+        _llm_plan("GRASP"),
+    )
+    assert plan["target_object"] == "Apple"
+    assert "grasp_object_from_command" in rules
+
+
+def test_find_named_person_from_command():
+    """FIND sem alvo recupera nome próprio citado no comando."""
+    plan, rules = complete_perception_slots(
+        "Meet Heitor at the office cabinet then locate them in the living room",
+        _llm_plan("FIND"),
+    )
+    assert plan["target_person"] == "Heitor"
+    assert "person_from_command" in rules

@@ -5,10 +5,12 @@ Lê as baterias de comandos (por defeito ``dataset_robocup_novo.jsonl``),
 descarta qualquer ``instruction`` presente em ``dataset_validacao.jsonl``
 (para não vazar o conjunto de teste) e preenche ``output_yasmin``:
 
-* se a linha já tiver um plano estrito válido, ele é apenas normalizado;
+* se a linha já tiver um plano estrito válido, ele é normalizado e passa
+  por :func:`complete_perception_slots` (garantia de slots mínimos);
 * caso contrário, um rotulador por palavras-chave +
-  :func:`lara_nlp.intent_refinement.refine_intent` produz o intent, e as
-  entidades ficam ``null`` (supervisão fraca só no rótulo da ação).
+  :func:`lara_nlp.intent_refinement.refine_intent` produz o intent, e
+  :func:`extract_entities` / :func:`complete_perception_slots` preenchem
+  os slots a partir do texto (ESCORT sem nome → token ``person``).
 
 O JSON gerado usa o mesmo schema de :mod:`lara_nlp.schema` e o mesmo
 prompt de :mod:`lara_nlp.prompt` que a inferência, para o SFT ver em
@@ -29,9 +31,12 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from lara_nlp.entity_extraction import (
+    PERSON_TOKEN,
     build_compound_plans,
     build_plan_from_command,
+    complete_perception_slots,
     load_vocabulary,
+    split_compound_command,
 )
 from lara_nlp.intent_refinement import refine_intent
 from lara_nlp.schema import ALLOWED_INTENTS, to_strict_plan
@@ -140,6 +145,110 @@ def classify_intent(command: str) -> str:
     return refined
 
 
+def _remap_take_person_to_escort(
+    command: str,
+    plan: Dict[str, Any],
+    vocab: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Corrige ``Take <pessoa> from X to Y`` rotulado como GRASP → ESCORT."""
+    if plan.get("intent") != "GRASP":
+        return plan
+    if plan.get("target_object"):
+        return plan
+    people_c = vocab.get("people_canonical", {})
+    # Nome próprio no comando ou palavra genérica de pessoa.
+    m = re.search(
+        r"\b(?:take|lead|guide|escort|follow)\s+(?:the\s+)?(\w+)",
+        command,
+        flags=re.IGNORECASE,
+    )
+    person = None
+    if m:
+        norm = m.group(1).lower()
+        if norm in people_c:
+            person = people_c[norm]
+        elif norm in ("person", "someone", "anyone"):
+            person = PERSON_TOKEN
+    if person is None:
+        words = set(re.sub(r"[^a-z0-9 ]+", " ", command.lower()).split())
+        if words & {"person", "persons", "people", "someone", "anyone"}:
+            person = PERSON_TOKEN
+    if person is None:
+        return plan
+    out = dict(plan)
+    out["intent"] = "ESCORT"
+    out["target_person"] = person
+    return out
+
+
+def _ensure_minimum_slots(
+    command: str,
+    plan: Dict[str, Any],
+    vocab: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Completa slots omitidos e evita ``null`` em campos críticos.
+
+    Aplica :func:`complete_perception_slots` e, para ESCORT /
+    ANSWER_QUESTION ainda sem pessoa, usa o token genérico
+    :data:`PERSON_TOKEN` — melhor para o SFT do que ensinar ``null``.
+    """
+    remapped = _remap_take_person_to_escort(command, plan, vocab)
+    filled, _rules = complete_perception_slots(command, remapped, vocab)
+    intent = filled.get("intent")
+    if intent in ("ESCORT", "ANSWER_QUESTION") and not filled.get("target_person"):
+        filled = {**filled, "target_person": PERSON_TOKEN}
+    return filled
+
+
+_PRONOUN_RE = re.compile(r"\b(?:them|him|her|it)\b", re.IGNORECASE)
+
+
+def _propagate_coreference(
+    filled_subs: List[Dict[str, Any]],
+    parts: List[str],
+) -> List[Dict[str, Any]]:
+    """Propaga pessoa/objeto do sub-plano anterior quando o texto usa pronome."""
+    if len(filled_subs) < 2:
+        return filled_subs
+    out: List[Dict[str, Any]] = [filled_subs[0]]
+    for idx in range(1, len(filled_subs)):
+        cur = dict(filled_subs[idx])
+        part = parts[idx] if idx < len(parts) else ""
+        prev = out[-1]
+        if _PRONOUN_RE.search(part):
+            if not cur.get("target_person") and prev.get("target_person"):
+                cur["target_person"] = prev["target_person"]
+            if not cur.get("target_object") and prev.get("target_object"):
+                cur["target_object"] = prev["target_object"]
+        out.append(cur)
+    return out
+
+
+def _fill_plan_tree(
+    command: str,
+    plan: Dict[str, Any],
+    vocab: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Aplica garantia de slots ao plano simples ou a cada sub-plano."""
+    plans = plan.get("plans")
+    if isinstance(plans, list) and len(plans) > 1:
+        parts = split_compound_command(command)
+        filled_subs = []
+        for idx, sub in enumerate(plans):
+            if not isinstance(sub, dict):
+                continue
+            part_text = parts[idx] if idx < len(parts) else command
+            filled_subs.append(_ensure_minimum_slots(part_text, sub, vocab))
+        if not filled_subs:
+            return _ensure_minimum_slots(command, plan, vocab)
+        filled_subs = _propagate_coreference(filled_subs, parts)
+        primary = filled_subs[0]
+        out = {key: primary[key] for key in primary}
+        out["plans"] = filled_subs
+        return out
+    return _ensure_minimum_slots(command, plan, vocab)
+
+
 def weak_label(command: str, existing: Any = None) -> Dict[str, Any]:
     """Produz um plano estrito para ``command``.
 
@@ -151,20 +260,42 @@ def weak_label(command: str, existing: Any = None) -> Dict[str, Any]:
         Plano com as cinco chaves de :mod:`lara_nlp.schema`, ou envelope
         ``plans`` quando o comando é composto.
     """
+    vocab = load_vocabulary()
     reused = _existing_plan(existing)
     if reused is not None:
-        return reused
+        # Preserva envelope ``plans`` do JSON original, se houver.
+        raw_plans = None
+        if isinstance(existing, str):
+            try:
+                parsed = json.loads(existing)
+            except json.JSONDecodeError:
+                parsed = None
+        elif isinstance(existing, dict):
+            parsed = existing
+        else:
+            parsed = None
+        if isinstance(parsed, dict) and isinstance(parsed.get("plans"), list):
+            raw_plans = parsed["plans"]
+        if raw_plans and len(raw_plans) > 1:
+            reused = {**reused, "plans": raw_plans}
+        return _fill_plan_tree(command, reused, vocab)
 
-    vocab = load_vocabulary()
     compound = build_compound_plans(command, classify_intent, vocab)
     if compound is not None:
-        primary = compound[0]
+        parts = split_compound_command(command)
+        filled_subs = []
+        for idx, sub in enumerate(compound):
+            part_text = parts[idx] if idx < len(parts) else command
+            filled_subs.append(_ensure_minimum_slots(part_text, sub, vocab))
+        filled_subs = _propagate_coreference(filled_subs, parts)
+        primary = filled_subs[0]
         out = {key: primary[key] for key in primary}
-        out["plans"] = compound
+        out["plans"] = filled_subs
         return out
 
     intent = classify_intent(command)
-    return build_plan_from_command(command, intent, vocab)
+    plan = build_plan_from_command(command, intent, vocab)
+    return _ensure_minimum_slots(command, plan, vocab)
 
 
 def _serialize_plan(plan: Dict[str, Any]) -> str:

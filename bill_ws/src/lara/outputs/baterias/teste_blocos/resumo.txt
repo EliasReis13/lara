@@ -1,3 +1,0 @@
-bloco 01: 2 comandos  {'SUCCESS': 2}
-bloco 02: 2 comandos  {'SUCCESS': 1, 'FAILURE': 1}
-TOTAL: 4 comandos  {'SUCCESS': 3, 'FAILURE': 1}

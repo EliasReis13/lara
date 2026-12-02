@@ -659,9 +659,31 @@ python3 src/lara_nlp/gerar_dataset.py -n 30 \
   --jsonl dataset_validacao.jsonl
 ```
 
+Por omissao (`--spatial-scope rooms`) o gerador usa **so os 4 comodos**
+de `room_names.md` tambem como `{loc}`/`{plcmtLoc}` (alinhado ao mapa BILL).
+Para o vocabulario GPSR completo (sofa, pantry, …): `--spatial-scope full`.
+
+### 9b) Reinterpretar os 501 rejeitados da E3 (gate offline, GPU)
+
+Recorte dos comandos com `lara_pipeline_ok=false` na bateria fisica 1000.
+O ficheiro ja existe em `src/lara_nlp/data/comandos_e3_rejeitados.txt`
+(regenerar com `python3 -m lara_nlp.utils.export_e3_rejeitados`).
+
+```bash
+cd /root/lara
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+
+python3 -m lara_nlp.utils.eval_gate_pass_rate \
+  --model models/lara_lora_v3 \
+  --commands src/lara_nlp/data/comandos_e3_rejeitados.txt \
+  --report outputs/eval_gate_e3_rejeitados_v3.md
+```
+
+Relatorio: taxa de passagem no Validation Gate **neste recorte** (nao e a
+taxa global dos 1000). Ordem de grandeza: ~40–45 min na RTX 3050.
+
 ---
-
-
 
 ### 10) Dataset de treino (sem leakage)
 

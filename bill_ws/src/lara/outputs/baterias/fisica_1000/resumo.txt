@@ -1,6 +1,0 @@
-bloco 01: 200 comandos  {'SUCCESS': 3, 'REJECTED': 102, 'FAILURE': 95}
-bloco 02: 200 comandos  {'REJECTED': 92, 'SUCCESS': 3, 'FAILURE': 104, 'TIMEOUT->STUCK': 1}
-bloco 03: 200 comandos  {'SUCCESS': 1, 'FAILURE': 95, 'REJECTED': 104}
-bloco 04: 200 comandos  {'FAILURE': 99, 'REJECTED': 99, 'TIMEOUT->STUCK': 2}
-bloco 05: 200 comandos  {'REJECTED': 103, 'FAILURE': 96, 'SUCCESS': 1}
-TOTAL: 1000 comandos  {'SUCCESS': 8, 'REJECTED': 500, 'FAILURE': 489, 'TIMEOUT->STUCK': 3}
