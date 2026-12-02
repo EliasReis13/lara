@@ -27,16 +27,20 @@ que o especializa a partir de evidência lexical do comando original. O valor
 bruto do LLM é preservado em ``intent_llm_raw`` para permitir ablação.
 
 Environment:
-    LARA_WORKSPACE: Raiz do workspace (default: ``/root/lara``). Pesos em
+    LARA_WORKSPACE: Raiz do workspace (default: ``/root/lara``). Usado para
+        vocabulário GPSR e dados; pesos default em
         ``{LARA_WORKSPACE}/models/lara_lora_v2``.
+    LARA_MODEL_PATH: Override do diretório de pesos LoRA (ex.:
+        ``.lara_models/lara_lora_v2`` na raiz do repo).
     LARA_MAX_NEW_TOKENS: Teto de tokens gerados por inferência (default 160).
     LARA_MAX_SEQ_LENGTH / LARA_GPU_MEM_FRACTION / LARA_CPU_THREADS:
         Perfil de hardware do G15 (ver :mod:`lara_nlp.hardware_profile`).
 
 Requires:
-    GPU CUDA recomendada — RTX 3050 6 GB partilhada com navegação/visão/
-    manipulação/TTS/STT. Auto-fallback para CPU se CUDA indisponível ou
-    se ocorrer OOM na GPU (rede de segurança).
+    GPU CUDA recomendada — RTX 3050 Laptop (~4 GB visíveis ao CUDA) partilhada
+    com navegação/visão/manipulação/TTS/STT. Se CUDA indisponível, carrega em
+    CPU. Em OOM durante ``generate``, retenta com menos tokens e devolve erro
+    no serviço (não move o modelo 4-bit para CPU — incompatível com Unsloth).
 """
 from __future__ import annotations
 
@@ -55,13 +59,21 @@ from lara_interfaces.srv import InterpretCommand
 
 from lara_nlp.entity_extraction import (
     build_compound_plans,
+    complete_perception_slots,
     fix_person_location_fields,
     load_vocabulary,
+    split_compound_command,
 )
 from lara_nlp.hardware_profile import MAX_SEQ_LENGTH, apply_hardware_limits
 from lara_nlp.intent_refinement import refine_intent
 from lara_nlp.pipeline_trace import emit_trace, new_trace_id, trace_enabled
-from lara_nlp.prompt import build_prompt, extract_json_block, set_world_context, split_response
+from lara_nlp.prompt import (
+    build_prompt,
+    extract_json_block,
+    set_world_context,
+    split_response,
+    truncate_inputs_keep_suffix,
+)
 from lara_nlp.robocup_competition_context import (
     build_competition_context,
     build_llm_world_context_text,
@@ -104,7 +116,14 @@ class LaraInterpretationNode(Node):
         apply_hardware_limits()
 
         workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
-        self.model_name = str(workspace / "models" / "lara_lora_v2")
+        model_override = os.environ.get("LARA_MODEL_PATH", "").strip()
+        default_v3 = workspace / "models" / "lara_lora_v3"
+        default_model = (
+            default_v3
+            if (default_v3 / "adapter_config.json").is_file()
+            else workspace / "models" / "lara_lora_v2"
+        )
+        self.model_name = model_override or str(default_model)
         self.get_logger().info(f"LARA: Carregando cérebro de: {self.model_name}")
 
         self._vocab = load_vocabulary(workspace)
@@ -184,39 +203,70 @@ class LaraInterpretationNode(Node):
         command = request.command
         self.get_logger().info(f"Recebido comando (serviço): '{command}'")
         trace_id = new_trace_id() if trace_enabled() else None
+        emit_trace(
+            self,
+            "A_receive",
+            entrada=command,
+            saida="received",
+            ok=True,
+            trace_id=trace_id,
+        )
 
         full_prompt = build_prompt(command)
+        # Reserva espaço para a geração dentro de max_seq_length; corta o
+        # *início* do prompt se necessário para não perder a instrução.
+        max_input_tokens = max(256, MAX_SEQ_LENGTH - LARA_MAX_NEW_TOKENS)
+
+        def _generate(max_new_tokens: int):
+            raw = self.tokenizer([full_prompt], return_tensors="pt")
+            n_tok = int(raw["input_ids"].shape[-1])
+            if n_tok > max_input_tokens:
+                self.get_logger().warning(
+                    f"LARA: prompt com {n_tok} tokens > orçamento "
+                    f"{max_input_tokens}; truncando prefixo "
+                    "(mantém ### Instrução / ### Resposta)."
+                )
+            clipped = truncate_inputs_keep_suffix(raw, max_input_tokens)
+            inputs = {
+                key: value.to(self.device) if hasattr(value, "to") else value
+                for key, value in clipped.items()
+            }
+            return self.model.generate(
+                **inputs,
+                max_new_tokens=max_new_tokens,
+                do_sample=False,
+                use_cache=True,
+                eos_token_id=self.tokenizer.eos_token_id,
+                pad_token_id=self.tokenizer.pad_token_id,
+            )
 
         try:
-            inputs = self.tokenizer(
-                [full_prompt], return_tensors="pt"
-            ).to(self.device)
-            outputs = self.model.generate(
-                **inputs,
-                max_new_tokens=LARA_MAX_NEW_TOKENS,
-                do_sample=False,
-                use_cache=True,
-                eos_token_id=self.tokenizer.eos_token_id,
-                pad_token_id=self.tokenizer.pad_token_id,
-            )
+            outputs = _generate(LARA_MAX_NEW_TOKENS)
         except torch.cuda.OutOfMemoryError:
+            # Modelo 4-bit Unsloth não migra bem para CPU; retenta na GPU com
+            # menos tokens após limpar o cache. Se falhar, responde erro sem
+            # derrubar o nó (respawn do launch não resolve VRAM).
+            retry_tokens = max(32, min(64, LARA_MAX_NEW_TOKENS // 2))
             self.get_logger().error(
                 "LARA: OOM na GPU durante inferência. Limpando cache e "
-                "tentando novamente na CPU."
+                f"retentando com max_new_tokens={retry_tokens} "
+                f"(max_seq_length={MAX_SEQ_LENGTH})."
             )
             torch.cuda.empty_cache()
-            self.device = "cpu"
-            inputs = self.tokenizer(
-                [full_prompt], return_tensors="pt"
-            ).to(self.device)
-            outputs = self.model.generate(
-                **inputs,
-                max_new_tokens=LARA_MAX_NEW_TOKENS,
-                do_sample=False,
-                use_cache=True,
-                eos_token_id=self.tokenizer.eos_token_id,
-                pad_token_id=self.tokenizer.pad_token_id,
-            )
+            try:
+                outputs = _generate(retry_tokens)
+            except Exception as exc:  # noqa: BLE001 — devolver erro ao cliente
+                self.get_logger().error(
+                    f"LARA: inferência falhou após OOM: {exc}"
+                )
+                response.success = False
+                response.plan_json = ""
+                response.error_message = (
+                    "OOM na GPU ao gerar. Reduza LARA_MAX_SEQ_LENGTH "
+                    f"(atual={MAX_SEQ_LENGTH}) ou feche outros consumidores "
+                    f"de VRAM. Detalhe: {exc}"
+                )
+                return response
         raw_response = self.tokenizer.batch_decode(outputs)[0]
 
         emit_trace(
@@ -270,6 +320,42 @@ class LaraInterpretationNode(Node):
                     f"Refinamento simbólico: {intent_llm} -> {refined} "
                     f"(regra '{rule}')."
                 )
+
+            # Fallback simbólico no plano (simples ou primário de composto).
+            # O LoRA costuma classificar o intent e deixar slots null.
+            llm_raw = strict_plan.get("intent_llm_raw")
+            if is_compound_plan(strict_plan):
+                parts = split_compound_command(command)
+                subs = [
+                    sub for sub in (strict_plan.get("plans") or [])
+                    if isinstance(sub, dict)
+                ]
+                filled_subs = []
+                all_sub_rules: list = []
+                for idx, sub in enumerate(subs):
+                    part_text = parts[idx] if idx < len(parts) else command
+                    filled, sub_rules = complete_perception_slots(
+                        part_text, sub, self._vocab)
+                    filled_subs.append(filled)
+                    all_sub_rules.extend(sub_rules)
+                if filled_subs:
+                    strict_plan = {
+                        **filled_subs[0],
+                        "plans": filled_subs,
+                    }
+                    if llm_raw is not None:
+                        strict_plan["intent_llm_raw"] = llm_raw
+                if all_sub_rules:
+                    self.get_logger().info(
+                        f"Slots completados (sub-planos): {all_sub_rules}."
+                    )
+            else:
+                strict_plan, slot_rules = complete_perception_slots(
+                    command, strict_plan, self._vocab)
+                if slot_rules:
+                    self.get_logger().info(
+                        f"Slots completados: {slot_rules}."
+                    )
 
             emit_trace(
                 self,

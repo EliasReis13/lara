@@ -35,6 +35,9 @@ setup(
             'pipeline_trace_echo = lara_nlp.pipeline_trace_echo:main',
             'behavior_tree_executor = lara_nlp.core.agente_bt:main',
             'validation_runner = lara_nlp.validation_runner:main',
+            'metrics_collector = lara_nlp.metrics_collector:main',
+            'metrics_report = lara_nlp.metrics_report:main',
+            'sim_gateway = lara_nlp.sim_gateway:main',
         ],
     },
 )

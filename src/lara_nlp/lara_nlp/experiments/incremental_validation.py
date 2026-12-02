@@ -9,18 +9,19 @@ from unsloth import FastLanguageModel
 from lara_nlp.hardware_profile import MAX_SEQ_LENGTH, apply_hardware_limits
 
 workspace = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
-command_generator_src = workspace / "src" / "lara_nlp" / "CommandGenerator" / "src"
+_lara_nlp_pkg = workspace / "src" / "lara_nlp"
+command_generator_src = _lara_nlp_pkg / "CommandGenerator" / "src"
+data_dir = _lara_nlp_pkg / "CommandGenerator" / "data"
 
 if str(command_generator_src) not in sys.path:
     sys.path.insert(0, str(command_generator_src))
+if str(_lara_nlp_pkg) not in sys.path:
+    sys.path.insert(0, str(_lara_nlp_pkg))
 
 try:
-    from robocupathome_generator.gpsr_commands import CommandGenerator
-    from robocupathome_generator.generator import (
-        parse_names, parse_locations, parse_rooms, parse_objects, read_data
-    )
+    from gerar_dataset import build_command_generator
 except ImportError as e:
-    print(f"[ERRO FATAL] Não foi possível importar o CommandGenerator: {e}")
+    print(f"[ERRO FATAL] Não foi possível importar build_command_generator: {e}")
     sys.exit(1)
 
 MODEL_PATH = str(workspace / "models" / "lara_lora_v2")
@@ -30,15 +31,16 @@ QTD_TESTES = 10
 ARQUIVO_MD = str(workspace / "outputs" / "tabela_validacao_orientadora.md")
 ARQUIVO_CSV = str(workspace / "outputs" / "resultados_validacao_orientadora.csv")
 
-# Carrega os metadados da arena (Sua Knowledge Base Real)
-data_dir = str(workspace / "src" / "lara_nlp" / "CommandGenerator" / "data")
-names = parse_names(read_data(f"{data_dir}/names/names.md"))
-locs, plcmts = parse_locations(read_data(f"{data_dir}/maps/location_names.md"))
-rooms = parse_rooms(read_data(f"{data_dir}/maps/room_names.md"))
-objs, cats_p, cats_s = parse_objects(read_data(f"{data_dir}/objects/objects.md"))
+# Gerador alinhado ao mapa BILL: só os 4 cômodos como locs/plcmts.
+gerador, _gen_meta = build_command_generator(
+    spatial_scope="rooms",
+    data_dir=data_dir,
+    generator_src=command_generator_src,
+)
+rooms = list(_gen_meta["rooms"])
 
-# Junta todas as localizações válidas para a validação (Grounding)
-KB_LOCAIS = [loc.lower() for loc in locs + plcmts + rooms]
+# KB de grounding alinhada ao vocabulário espacial da geração.
+KB_LOCAIS = [loc.lower() for loc in rooms]
 
 
 def extrair_json_llm(resposta_bruta):
@@ -97,10 +99,11 @@ model, tokenizer = FastLanguageModel.from_pretrained(
 FastLanguageModel.for_inference(model)
 print("[INFO] Modelo pronto para inferência!\n")
 
-print(f"Iniciando {QTD_TESTES} testes incrementais...\n")
-
-# Instancia o seu gerador de comandos oficial
-gerador = CommandGenerator(names, locs, plcmts, rooms, objs, cats_p, cats_s)
+print(
+    f"Iniciando {QTD_TESTES} testes incrementais... "
+    f"spatial_scope={_gen_meta['spatial_scope']} "
+    f"n_locs={_gen_meta['n_locs']} rooms={rooms}\n"
+)
 
 # Prepara o arquivo CSV
 os.makedirs(os.path.dirname(ARQUIVO_CSV), exist_ok=True)

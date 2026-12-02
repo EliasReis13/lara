@@ -253,10 +253,8 @@ def build_llm_world_context_text(context: dict[str, object]) -> str:
     Returns:
         Texto formatado para ser anexado ao prompt da LLM.
     """
-    counts = context.get("counts", {})
     rooms = context.get("rooms", [])
     locations = context.get("locations", [])
-    placement_locations = context.get("placement_locations", [])
     objects = context.get("objects", [])
     categories_plural = context.get("categories_plural", [])
     categories_singular = context.get("categories_singular", [])
@@ -267,19 +265,10 @@ def build_llm_world_context_text(context: dict[str, object]) -> str:
     ]
 
     return (
-        "Competition world model (RoboCup @Home GPSR)\n"
-        f"- Rooms ({counts.get('rooms', len(rooms))}): {', '.join(rooms)}\n"
-        f"- Locations ({counts.get('locations', len(locations))}): "
-        f"{', '.join(locations)}\n"
-        f"- Placement locations "
-        f"({counts.get('placement_locations', len(placement_locations))}): "
-        f"{', '.join(placement_locations)}\n"
-        f"- Objects ({counts.get('objects', len(objects))}): "
-        f"{', '.join(objects)}\n"
-        f"- Categories ({counts.get('categories', len(category_pairs))}): "
-        f"{', '.join(category_pairs)}\n"
-        "\n"
-        "Constraints:\n"
-        "- Only use entities listed above when interpreting user commands.\n"
-        "- If a room/location/object is not listed, ask for clarification.\n"
+        "Arena GPSR:\n"
+        f"- Rooms: {', '.join(rooms)}\n"
+        f"- Locations: {', '.join(locations)}\n"
+        f"- Objects: {', '.join(objects)}\n"
+        f"- Categories: {', '.join(category_pairs)}\n"
+        "Use only listed entities; otherwise ask for clarification.\n"
     )

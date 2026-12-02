@@ -345,11 +345,22 @@ def _build_escort(p: Dict[str, Optional[str]]) -> List[Dict[str, Any]]:
     return children
 
 
+def _search_place(p: Dict[str, Optional[str]]) -> Optional[str]:
+    """Local onde procurar/contar: a origem ou, na falta dela, o destino.
+
+    Em "go to the kitchen and find Samuel" o LLM costuma pôr o cômodo em
+    ``destination_location``; sem este fallback o robô procuraria parado.
+    """
+    place = p["source_location"] or p["destination_location"]
+    return None if place == OPERATOR_TOKEN else place
+
+
 def _build_find(p: Dict[str, Optional[str]]) -> List[Dict[str, Any]]:
-    """``FIND``: NAVIGATE(source)? -> VISION_SEARCH(person/object)."""
+    """``FIND``: NAVIGATE(local)? -> VISION_SEARCH(person/object)."""
     children: List[Dict[str, Any]] = []
-    if p["source_location"]:
-        children.append(_action("NAVIGATE", location=p["source_location"]))
+    place = _search_place(p)
+    if place:
+        children.append(_action("NAVIGATE", location=place))
     search = _action(
         "VISION_SEARCH",
         target=p["target_person"],
@@ -389,14 +400,15 @@ def _build_interact(p: Dict[str, Optional[str]]) -> List[Dict[str, Any]]:
 
 
 def _build_count(p: Dict[str, Optional[str]]) -> List[Dict[str, Any]]:
-    """``COUNT``: NAVIGATE(source)? -> COUNT_ENTITIES -> SPEAK_RESULT.
+    """``COUNT``: NAVIGATE(local)? -> COUNT_ENTITIES -> SPEAK_RESULT.
 
     O nó final é o que diferencia este intent de um ``FIND``: sem ele o robô
     contaria em silêncio e o operador jamais receberia a resposta.
     """
     children: List[Dict[str, Any]] = []
-    if p["source_location"]:
-        children.append(_action("NAVIGATE", location=p["source_location"]))
+    place = _search_place(p)
+    if place:
+        children.append(_action("NAVIGATE", location=place))
     count = _action(
         "COUNT_ENTITIES",
         target=p["target_person"],

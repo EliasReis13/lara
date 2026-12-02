@@ -13,6 +13,10 @@ O fluxo integra:
 
 Relatório completo: `[outputs/auditoria_lara_2026.md](outputs/auditoria_lara_2026.md)`
 
+Canvas interativo (Cursor): pasta padrão [`canvas/`](canvas/) — ver [`canvas/README.md`](canvas/README.md).
+Após clonar, no host: `./scripts/sync_canvas_symlinks.sh` (symlink para preview do IDE).
+Dados brutos por execução: `outputs/metrics/` (`metrics_runs.jsonl`, `metrics_report.md`, `metrics_data.json`).
+
 
 | Métrica      | Baseline LoRA (30 holdout) | Labels heurísticos (offline, sem gold) |
 | ------------ | -------------------------- | -------------------------------------- |
@@ -67,7 +71,7 @@ Este repositorio existe para:
 
 - Ajuste fino e inferencia eficiente de LLM (Phi-3.5-mini-instruct, 3.8B).
 - O modelo recebe comando + contexto de competicao e retorna JSON de acao.
-- Perfil de recursos: `lara_nlp.hardware_profile` (RTX 3050 6 GB).
+- Perfil de recursos: `lara_nlp.hardware_profile` (RTX 3050 Laptop ~4 GB).
 
 
 
@@ -108,7 +112,7 @@ Este repositorio existe para:
 - **Notebook:** Dell G15
 - **CPU:** Intel i5 12ª geração (~12 threads lógicas)
 - **RAM:** 16 GB DDR4
-- **GPU:** NVIDIA RTX 3050 (6 GB VRAM)
+- **GPU:** NVIDIA RTX 3050 Laptop (~4 GB VRAM visíveis ao CUDA)
 - **Modelo LLM:** Phi-3.5-mini-instruct (3.8B), 4-bit + LoRA via Unsloth
 
 A GPU, a CPU e a RAM são **partilhadas** em tempo real com os consumidores
@@ -116,27 +120,22 @@ reais do `bill_ws`: Whisper (STT), YOLO/dlib (visão), Piper (TTS),
 Ollama `qwen2.5:0.5b` (QA), Nav2 e manipulação. O LARA limita o próprio
 orçamento via `lara_nlp.hardware_profile` (overrides por variável de ambiente).
 
-Orçamento de VRAM sugerido no G15 (6 GB):
-
-| Consumidor              | Reserva aproximada |
-| ----------------------- | ------------------ |
-| LARA (Phi-3.5-mini 4-bit) | ~1.9 GB (`0.32`) |
-| Whisper + YOLO/dlib     | ~2.0–2.5 GB        |
-| Ollama qwen2.5:0.5b     | ~0.5–1.0 GB        |
-| Piper / sistema / margem| ~0.5–1.0 GB        |
-
+Orçamento realista na 3050 Laptop (~3,7 GB CUDA): o Phi-3.5 4-bit + LoRA
+já ocupa ~3 GB; partilhar com YOLO/Whisper na mesma GPU é apertado — feche
+outros consumidores ao validar o LARA sozinho.
 
 | Variável                | Default embarcado | Isolado (treino) | Efeito                                 |
 | ----------------------- | ----------------- | ---------------- | -------------------------------------- |
-| `LARA_MAX_SEQ_LENGTH`   | `1536`            | `1536`           | Encolhe KV-cache vs. 2048              |
-| `LARA_GPU_MEM_FRACTION` | `0.32` (~1.9 GB)  | `0.55`           | Teto de VRAM do processo LARA          |
+| `LARA_MAX_SEQ_LENGTH`   | `1024`            | `1024`           | Encolhe KV-cache vs. 1536/2048         |
+| `LARA_GPU_MEM_FRACTION` | `0.90`            | `0` (sem teto)   | Teto de VRAM do processo LARA          |
 | `LARA_CPU_THREADS`      | `3`               | `6`              | Threads PyTorch/OpenMP do processo NLP |
 | `LARA_LORA_R`           | `8`               | `8`              | Rank LoRA no treino (menor footprint)  |
 
 Em treino/avaliação isolada (sem Whisper/visão/Ollama)::
 
 ```bash
-export LARA_GPU_MEM_FRACTION=0.55
+export LARA_GPU_MEM_FRACTION=0
+export LARA_MAX_SEQ_LENGTH=1024
 export LARA_CPU_THREADS=6
 ```
 
@@ -151,10 +150,11 @@ export LARA_CPU_THREADS=6
 
 ### GPU
 
-- NVIDIA com suporte CUDA (perfil validado: RTX 3050 6 GB).
-- Em produção no G15 **dentro do bill_ws**, manter
-`LARA_GPU_MEM_FRACTION≈0.32` para deixar margem a Whisper, YOLO e Ollama.
-- Treino offline sem os outros nós pode subir a fração (ex.: `0.55`).
+- NVIDIA com suporte CUDA (perfil validado: RTX 3050 Laptop ~4 GB).
+- Em produção no G15 **dentro do bill_ws**, use `LARA_MAX_SEQ_LENGTH=1024` e
+  `LARA_GPU_MEM_FRACTION≈0.90` (ou `0` sem teto) quando o LARA corre sozinho;
+  partilhar com Whisper/YOLO na mesma 4 GB é apertado.
+- Treino isolado: `LARA_GPU_MEM_FRACTION=0`.
 
 
 
@@ -659,9 +659,31 @@ python3 src/lara_nlp/gerar_dataset.py -n 30 \
   --jsonl dataset_validacao.jsonl
 ```
 
+Por omissao (`--spatial-scope rooms`) o gerador usa **so os 4 comodos**
+de `room_names.md` tambem como `{loc}`/`{plcmtLoc}` (alinhado ao mapa BILL).
+Para o vocabulario GPSR completo (sofa, pantry, …): `--spatial-scope full`.
+
+### 9b) Reinterpretar os 501 rejeitados da E3 (gate offline, GPU)
+
+Recorte dos comandos com `lara_pipeline_ok=false` na bateria fisica 1000.
+O ficheiro ja existe em `src/lara_nlp/data/comandos_e3_rejeitados.txt`
+(regenerar com `python3 -m lara_nlp.utils.export_e3_rejeitados`).
+
+```bash
+cd /root/lara
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+
+python3 -m lara_nlp.utils.eval_gate_pass_rate \
+  --model models/lara_lora_v3 \
+  --commands src/lara_nlp/data/comandos_e3_rejeitados.txt \
+  --report outputs/eval_gate_e3_rejeitados_v3.md
+```
+
+Relatorio: taxa de passagem no Validation Gate **neste recorte** (nao e a
+taxa global dos 1000). Ordem de grandeza: ~40–45 min na RTX 3050.
+
 ---
-
-
 
 ### 10) Dataset de treino (sem leakage)
 

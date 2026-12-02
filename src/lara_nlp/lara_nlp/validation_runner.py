@@ -25,6 +25,10 @@ Execução::
 
 Pré-requisito: ``lara_interpretation_node`` **e** ``yasmin_orchestrator_node``
 já em execução no mesmo domínio ROS.
+
+Para capturar métricas automaticamente a cada comando do lote, suba também o
+coletor (``metrics:=1`` no launch, ou ``ros2 run lara_nlp metrics_collector``)
+com ``pipeline_trace:=1``.
 """
 from __future__ import annotations
 

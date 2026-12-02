@@ -10,8 +10,14 @@ Centralizar aqui elimina a possibilidade dessa divergência voltar.
 O texto do prompt descreve o mesmo contrato formalizado em
 :mod:`lara_nlp.schema`; ao acrescentar um intent lá, atualize a descrição
 aqui e regenere o dataset de treino.
+
+O system prompt é deliberadamente curto (~600–700 tokens com o world
+context) para caber em ``LARA_MAX_SEQ_LENGTH=1024`` na RTX 3050 4 GB,
+deixando margem para o comando e ``max_new_tokens``.
 """
 from __future__ import annotations
+
+from typing import Any, Mapping
 
 #: Marcador que separa o comando do JSON esperado.
 INSTRUCTION_MARKER = "### Instrução:"
@@ -19,74 +25,44 @@ INSTRUCTION_MARKER = "### Instrução:"
 #: Marcador a partir do qual a resposta do modelo é lida.
 RESPONSE_MARKER = "### Resposta:"
 
+# System prompt compacto: schema + regras + 3 few-shots (inclui FIND/NAVIGATE).
+# Evita truncar a instrução do utilizador em max_seq_length=1024.
 SYSTEM_PROMPT = (
-    "Você é o módulo de interpretação semântica do robô BILL. "
-    "Converta o comando em linguagem natural num único objeto JSON que obedece "
-    "ESTRITAMENTE ao schema abaixo. NÃO escreva nada antes ou depois do JSON.\n"
+    "Você é o interpretador semântico do robô BILL. "
+    "Responda APENAS com um objeto JSON (sem texto extra) com as chaves:\n"
+    "  intent, source_location, destination_location, target_person, target_object\n"
+    "Entidades ausentes = null. Intent ∈ "
+    "{NAVIGATE, BRING, ESCORT, FIND, GRASP, COUNT, ANSWER_QUESTION, "
+    "REPORT_INFO, INTERACT}.\n"
     "\n"
-    "Schema (todas as chaves são obrigatórias):\n"
-    "  - \"intent\": uma das categorias EXATAMENTE neste conjunto fechado:\n"
-    "      * \"NAVIGATE\"        -> ir até um local, sem manipular objetos nem pessoas\n"
-    "      * \"BRING\"           -> pegar um objeto e entregá-lo num destino\n"
-    "      * \"ESCORT\"          -> acompanhar/guiar/seguir uma pessoa de um local a outro\n"
-    "      * \"FIND\"            -> localizar visualmente uma pessoa/objeto, sem pegar\n"
-    "      * \"GRASP\"           -> agarrar/segurar um objeto, sem entregar\n"
-    "      * \"COUNT\"           -> contar quantas pessoas/objetos existem e dizer o número\n"
-    "      * \"ANSWER_QUESTION\" -> responder a pergunta ou quiz feito por uma pessoa\n"
-    "      * \"REPORT_INFO\"     -> dizer/descrever um atributo ou informação\n"
-    "      * \"INTERACT\"        -> cumprimentar, apresentar-se, falar sem reportar dado\n"
-    "  - \"source_location\":      onde a ação começa (string) ou null\n"
-    "  - \"destination_location\": onde a ação termina (string) ou null\n"
-    "  - \"target_person\":        pessoa alvo (string) ou null\n"
-    "  - \"target_object\":        objeto alvo (string) ou null\n"
-    "\n"
-    "Como escolher entre os intents de resposta:\n"
-    "  - \"how many ...\"                  -> COUNT\n"
-    "  - \"answer the quiz/question of\"   -> ANSWER_QUESTION\n"
-    "  - \"tell me what is ...\", \"say ...\", \"tell me the pose of ...\"\n"
-    "                                     -> REPORT_INFO\n"
+    "Guia rápido:\n"
+    "  go/navigate to PLACE              -> NAVIGATE (destination_location)\n"
+    "  find/look for X                   -> FIND\n"
+    "  bring/get OBJECT to PERSON/PLACE  -> BRING\n"
+    "  follow/escort PERSON from A to B  -> ESCORT\n"
+    "  how many ...                      -> COUNT\n"
+    "  answer the quiz/question          -> ANSWER_QUESTION\n"
+    "  tell me what/say ...              -> REPORT_INFO\n"
+    "  greet/introduce                   -> INTERACT\n"
+    "Compostos (then / and then): use \"plans\": [ {...}, {...} ].\n"
+    "Pronomes me/my/us em localização -> \"operator\". "
+    "Destinatário vai em target_person, NÃO em destination_location.\n"
     "\n"
     "Exemplos:\n"
-    "  Comando: Tell me how many cleaning supplies there are on the shelf\n"
-    "  JSON: {\"intent\": \"COUNT\", \"source_location\": \"shelf\", "
-    "\"destination_location\": null, \"target_person\": null, "
-    "\"target_object\": \"cleaning supply\"}\n"
-    "\n"
-    "  Comando: Answer the quiz of the person raising their left arm in the "
-    "living room\n"
-    "  JSON: {\"intent\": \"ANSWER_QUESTION\", \"source_location\": "
-    "\"living room\", \"destination_location\": null, \"target_person\": "
-    "\"person raising their left arm\", \"target_object\": null}\n"
-    "\n"
-    "  Comando: Tell me what is the biggest object on the office table\n"
-    "  JSON: {\"intent\": \"REPORT_INFO\", \"source_location\": "
-    "\"office table\", \"destination_location\": null, \"target_person\": "
-    "null, \"target_object\": \"object\"}\n"
+    "  Comando: Go to the kitchen and find a person\n"
+    "  JSON: {\"intent\": \"FIND\", \"source_location\": null, "
+    "\"destination_location\": \"kitchen\", \"target_person\": \"person\", "
+    "\"target_object\": null}\n"
     "\n"
     "  Comando: Follow Samuel from the sink to the kitchen\n"
     "  JSON: {\"intent\": \"ESCORT\", \"source_location\": \"sink\", "
     "\"destination_location\": \"kitchen\", \"target_person\": \"Samuel\", "
     "\"target_object\": null}\n"
     "\n"
-    "  Comando: Go to the kitchen and bring a cup of water to Gael, "
-    "then go to the bedroom and tell me how many pillows are on the bed\n"
-    "  JSON: {\"plans\": ["
-    "{\"intent\": \"BRING\", \"source_location\": \"kitchen\", "
-    "\"destination_location\": null, \"target_person\": \"Gael\", "
-    "\"target_object\": \"cup of water\"}, "
-    "{\"intent\": \"COUNT\", \"source_location\": \"bedroom\", "
+    "  Comando: Tell me how many cleaning supplies there are on the shelf\n"
+    "  JSON: {\"intent\": \"COUNT\", \"source_location\": \"shelf\", "
     "\"destination_location\": null, \"target_person\": null, "
-    "\"target_object\": \"pillow\"}]}\n"
-    "\n"
-    "Regras:\n"
-    "  1. Use SEMPRE essas 5 chaves; entidades ausentes recebem null.\n"
-    "  2. Pronomes que se referem ao operador (\"me\", \"my\", \"us\", \"them\")\n"
-    "     em campos de localização devem ser escritos literalmente como \"operator\".\n"
-    "  3. NÃO invente entidades que não estão no comando.\n"
-    "  4. Para comandos compostos (\"then\", \"and then\"), use a chave "
-    "\"plans\" com uma lista de objetos JSON (cada um com as 5 chaves).\n"
-    "  5. recipient_person goes in \"target_person\", NOT \"destination_location\".\n"
-    "  6. Saída = exatamente um objeto JSON, sem texto adicional.\n"
+    "\"target_object\": \"cleaning supply\"}\n"
 )
 
 #: Contexto opcional da arena (preenchido em inferência/treino).
@@ -124,6 +100,42 @@ def build_prompt(instruction: str, response: str = "") -> str:
         f"{RESPONSE_MARKER}\n"
     )
     return f"{header}{response}" if response else header
+
+
+def truncate_inputs_keep_suffix(
+    inputs: Mapping[str, Any],
+    max_input_tokens: int,
+) -> dict[str, Any]:
+    """Trunca tensores de input pelo **início**, preservando o sufixo.
+
+    O Unsloth, ao exceder ``max_seq_length``, costuma cortar o fim do
+    prompt — exatamente onde estão ``### Instrução`` / ``### Resposta``.
+    Isso faz o modelo continuar few-shots antigos em vez de responder ao
+    comando. Cortar o prefixo (system) mantém a instrução do utilizador.
+
+    Args:
+        inputs: Saída de ``tokenizer(..., return_tensors="pt")``.
+        max_input_tokens: Orçamento de tokens de prompt (ex.:
+            ``MAX_SEQ_LENGTH - max_new_tokens``).
+
+    Returns:
+        Novo dict com as mesmas chaves, truncadas se necessário.
+    """
+    if max_input_tokens <= 0:
+        raise ValueError("max_input_tokens must be positive")
+    input_ids = inputs["input_ids"]
+    length = int(input_ids.shape[-1])
+    if length <= max_input_tokens:
+        return dict(inputs)
+
+    start = length - max_input_tokens
+    out: dict[str, Any] = {}
+    for key, value in inputs.items():
+        if hasattr(value, "shape") and len(value.shape) >= 2:
+            out[key] = value[:, start:].contiguous()
+        else:
+            out[key] = value
+    return out
 
 
 def split_response(raw_output: str) -> str:

@@ -77,6 +77,25 @@ def test_count_ends_with_speech():
     assert _action_names(tree)[-1] == "SPEAK_RESULT"
 
 
+def test_find_navigates_to_destination_when_no_source():
+    """FIND com o cômodo em destination_location navega antes de procurar."""
+    tree = _build_bt_json("FIND", _params(
+        destination_location="kitchen",
+        target_person="Samuel",
+    ))
+    assert _action_names(tree) == ["NAVIGATE", "VISION_SEARCH"]
+    assert tree["children"][0]["params"]["location"] == "kitchen"
+
+
+def test_count_does_not_navigate_to_operator():
+    """'me' como destino não vira lugar de contagem."""
+    tree = _build_bt_json("COUNT", _params(
+        destination_location="me",
+        target_object="fruits",
+    ))
+    assert _action_names(tree) == ["COUNT_ENTITIES", "SPEAK_RESULT"]
+
+
 def test_answer_question_searches_then_answers():
     """ANSWER_QUESTION localiza a pessoa e responde o quiz."""
     tree = _build_bt_json("ANSWER_QUESTION", _params(

@@ -23,8 +23,10 @@ Uso::
 
 Environment:
     LARA_WORKSPACE: Raiz do workspace (default ``/root/lara``).
-    LARA_MAX_SEQ_LENGTH / LARA_GPU_MEM_FRACTION / LARA_CPU_THREADS /
-    LARA_LORA_R: ver :mod:`lara_nlp.hardware_profile`.
+    LARA_MAX_SEQ_LENGTH / LARA_LORA_R / LARA_BASE_MODEL:
+        ver :mod:`lara_nlp.hardware_profile`.
+    O teto ``LARA_GPU_MEM_FRACTION`` do compose (inferência) **não** é
+    herdado: o default de ``--gpu-fraction`` é ``0.0`` (sem teto).
 
 Requires:
     GPU NVIDIA com CUDA; VRAM compatível com ``load_in_4bit`` e batch 1
@@ -93,6 +95,21 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         type=int,
         default=LORA_R,
         help=f"Rank LoRA (default {LORA_R}; alpha = 2*r). Perfil G15 6 GB VRAM.",
+    )
+    parser.add_argument(
+        "--gpu-fraction",
+        type=float,
+        default=0.0,
+        help=(
+            "Fração máxima de VRAM (0.0 = sem teto, default do treino isolado). "
+            "Use ex. 0.55 se treinar com visão/STT ativos."
+        ),
+    )
+    parser.add_argument(
+        "--cpu-threads",
+        type=int,
+        default=6,
+        help="Threads de CPU para o processo de treino (default 6).",
     )
     return parser.parse_args(argv)
 
@@ -164,14 +181,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         return 2
 
-    # Orçamento de VRAM/CPU do G15 antes de carregar o modelo.
-    apply_hardware_limits()
+    # Treino isolado: por defeito sem teto de VRAM (gpu_fraction=0),
+    # independentemente de LARA_GPU_MEM_FRACTION=0.32 no compose (inferência).
+    apply_hardware_limits(
+        gpu_fraction=args.gpu_fraction,
+        cpu_threads=args.cpu_threads,
+    )
+
+    # Unsloth deve ser importado ANTES de trl/transformers/peft.
+    import unsloth  # noqa: F401
+    from unsloth import FastLanguageModel
 
     import torch
     from datasets import load_dataset
-    from transformers import TrainingArguments
-    from trl import SFTTrainer
-    from unsloth import FastLanguageModel
+    from trl import SFTConfig, SFTTrainer
 
     torch.cuda.empty_cache()
 
@@ -202,35 +225,40 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     dataset = load_dataset("json", data_files=str(dataset_path), split="train")
     dataset = dataset.map(_format_batch, batched=True)
 
-    trainer = SFTTrainer(
-        model=model,
-        train_dataset=dataset,
+    # TRL >= 0.24: dataset_text_field / max_seq_length / packing vão no
+    # SFTConfig (não mais como kwargs do SFTTrainer).
+    sft_args = SFTConfig(
+        per_device_train_batch_size=1,
+        gradient_accumulation_steps=8,
+        warmup_steps=5,
+        max_steps=args.max_steps,
+        learning_rate=2e-4,
+        fp16=not torch.cuda.is_bf16_supported(),
+        bf16=torch.cuda.is_bf16_supported(),
+        logging_steps=1,
+        optim="adamw_8bit",
+        weight_decay=0.01,
+        lr_scheduler_type="linear",
+        seed=3407,
+        output_dir=str(args.output / "trainer_state"),
         dataset_text_field="text",
         max_seq_length=max_seq_length,
         # 1 processo: evita competir pela CPU do i5 com outros nós ROS.
         dataset_num_proc=1,
         packing=False,
-        args=TrainingArguments(
-            per_device_train_batch_size=1,
-            gradient_accumulation_steps=8,
-            warmup_steps=5,
-            max_steps=args.max_steps,
-            learning_rate=2e-4,
-            fp16=not torch.cuda.is_bf16_supported(),
-            bf16=torch.cuda.is_bf16_supported(),
-            logging_steps=1,
-            optim="adamw_8bit",
-            weight_decay=0.01,
-            lr_scheduler_type="linear",
-            seed=3407,
-            output_dir=str(args.output / "trainer_state"),
-        ),
+    )
+    trainer = SFTTrainer(
+        model=model,
+        processing_class=tokenizer,
+        train_dataset=dataset,
+        args=sft_args,
     )
 
     print("\n" + "=" * 40)
     print(" Treinando (perfil G15 / RTX 3050 6 GB)...")
     print(f" max_seq_length={max_seq_length}, lora_r={lora_r}, "
-          f"lora_alpha={lora_alpha}")
+          f"lora_alpha={lora_alpha}, gpu_fraction={args.gpu_fraction}, "
+          f"cpu_threads={args.cpu_threads}")
     if torch.cuda.is_available():
         print(f" GPU: {torch.cuda.get_device_name(0)}")
     print("=" * 40)
@@ -246,8 +274,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "  - reduzir --max-seq-length (ex.: 1024)\n"
             "  - reduzir --lora-r (ex.: 4)\n"
             "  - libertar VRAM de visão/STT e voltar a tentar\n"
-            "  - baixar LARA_GPU_MEM_FRACTION só se estiver a treinar "
-            "sem os outros nós",
+            "  - se treinar com outros nós activos: "
+            "--gpu-fraction 0.55",
             file=sys.stderr,
         )
         return 3

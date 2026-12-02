@@ -11,22 +11,23 @@ O LARA partilha GPU, CPU e RAM com os demais consumidores reais do bill_ws:
 
 Defaults calibrados para operação **embarcada** no G15 (bill_ws completo):
 
-- GPU: NVIDIA RTX 3050 (6 GB VRAM)
+- GPU: NVIDIA RTX 3050 Laptop (~4 GB VRAM visíveis ao CUDA; não 6 GB)
 - CPU: Intel i5 12ª geração (~12 threads lógicas)
 - RAM: 16 GB DDR4
 - Modelo: Phi-3.5-mini-instruct (3.8B), 4-bit + LoRA
 
 Overrides via variáveis de ambiente:
 
-    LARA_MAX_SEQ_LENGTH   (default 1536)
-    LARA_GPU_MEM_FRACTION (default 0.32 ≈ 1.9 GB dos 6 GB)
+    LARA_MAX_SEQ_LENGTH   (default 1024 — KV-cache cabe na 3050 4 GB)
+    LARA_GPU_MEM_FRACTION (default 0.90 ≈ teto alto; 0 = sem teto)
     LARA_CPU_THREADS      (default 3)
     LARA_LORA_R           (default 8)
 
-Para treino/avaliação isolada (sem Whisper/visão/Ollama), subir a fração::
+Para treino/avaliação isolada (sem Whisper/visão/Ollama), o script de
+treino passa ``gpu_fraction=0`` (sem teto) por defeito. Para partilhar a
+GPU com outros nós durante o treino::
 
-    export LARA_GPU_MEM_FRACTION=0.55
-    export LARA_CPU_THREADS=6
+    python3 -m lara_nlp.experiments.treinar_lara --gpu-fraction 0.55
 """
 from __future__ import annotations
 
@@ -36,14 +37,15 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-#: Comprimento máximo de sequência (prompt + geração). Reduzido de 2048
-#: para 1536 para encolher o KV-cache e libertar VRAM para visão/STT.
-MAX_SEQ_LENGTH: int = int(os.environ.get("LARA_MAX_SEQ_LENGTH", "1536"))
+#: Comprimento máximo de sequência (prompt + geração). 1024 encolhe o
+#: KV-cache o suficiente para Phi-3.5 4-bit + generate na 3050 ~4 GB.
+MAX_SEQ_LENGTH: int = int(os.environ.get("LARA_MAX_SEQ_LENGTH", "1024"))
 
 #: Fração máxima da VRAM que o processo LARA pode consumir.
-#: 0.32 × 6 GB ≈ 1.9 GB; o resto fica para Whisper, YOLO, Ollama e TTS.
-#: Em treino isolado, subir via env (ex.: 0.55).
-GPU_MEM_FRACTION: float = float(os.environ.get("LARA_GPU_MEM_FRACTION", "0.32"))
+#: Default 0.90: na 3050 Laptop (~3.7 GB) o modelo 4-bit já ocupa ~3 GB;
+#: 0.32 impedia até o load. Baixe (ex. 0.55) só se partilhar com YOLO/STT
+#: e couber. Valor ``<= 0`` = sem teto (treino/inferência isolada).
+GPU_MEM_FRACTION: float = float(os.environ.get("LARA_GPU_MEM_FRACTION", "0.90"))
 
 #: Threads de CPU reservadas ao processo LARA (das ~12 do i5).
 #: 3 deixa margem para Nav2, câmera e Whisper em paralelo.
@@ -71,7 +73,10 @@ def apply_hardware_limits(
 
     Args:
         gpu_fraction: Override pontual da fração de VRAM (senão usa
-            :data:`GPU_MEM_FRACTION`).
+            :data:`GPU_MEM_FRACTION`). Valor ``<= 0`` desativa o teto
+            (não chama ``set_per_process_memory_fraction``), deixando o
+            alocador CUDA usar a VRAM disponível — padrão do treino
+            isolado.
         cpu_threads: Override pontual do nº de threads (senão usa
             :data:`CPU_THREADS`).
     """
@@ -94,10 +99,21 @@ def apply_hardware_limits(
     torch.set_num_threads(threads)
 
     if torch.cuda.is_available():
+        device_name = torch.cuda.get_device_name(0)
+        total_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
+        if frac <= 0:
+            logger.info(
+                "LARA hardware: GPU=%s (%.1f GB), fraction=uncapped, "
+                "max_seq=%d, cpu_threads=%d, lora_r=%d",
+                device_name,
+                total_gb,
+                MAX_SEQ_LENGTH,
+                threads,
+                LORA_R,
+            )
+            return
         try:
             torch.cuda.set_per_process_memory_fraction(frac)
-            device_name = torch.cuda.get_device_name(0)
-            total_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
             logger.info(
                 "LARA hardware: GPU=%s (%.1f GB), fraction=%.2f (~%.1f GB), "
                 "max_seq=%d, cpu_threads=%d, lora_r=%d",

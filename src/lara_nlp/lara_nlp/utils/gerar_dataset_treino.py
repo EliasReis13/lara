@@ -24,19 +24,14 @@ from dotenv import load_dotenv
 from google import genai
 
 workspace_for_import = Path(os.environ.get("LARA_WORKSPACE", "/root/lara"))
-command_generator_src = (
-    workspace_for_import / "src" / "lara_nlp" / "CommandGenerator" / "src")
+_lara_nlp_pkg = workspace_for_import / "src" / "lara_nlp"
+command_generator_src = _lara_nlp_pkg / "CommandGenerator" / "src"
 if str(command_generator_src) not in sys.path:
     sys.path.insert(0, str(command_generator_src))
+if str(_lara_nlp_pkg) not in sys.path:
+    sys.path.insert(0, str(_lara_nlp_pkg))
 
-from robocupathome_generator.gpsr_commands import CommandGenerator
-from robocupathome_generator.generator import (
-    parse_names,
-    parse_locations,
-    parse_rooms,
-    parse_objects,
-    read_data,
-)
+from gerar_dataset import build_command_generator  # noqa: E402
 
 
 def gerar_json_gabarito(
@@ -135,15 +130,19 @@ def main() -> None:
     print(f"DEBUG: O arquivo está sendo atualizado em: {output_path}")
 
     try:
-        generator = CommandGenerator(
-            parse_names(read_data(f"{data_dir}/names/names.md")),
-            *parse_locations(read_data(f"{data_dir}/maps/location_names.md")),
-            parse_rooms(read_data(f"{data_dir}/maps/room_names.md")),
-            *parse_objects(read_data(f"{data_dir}/objects/objects.md")),
+        generator, meta = build_command_generator(
+            spatial_scope="rooms",
+            data_dir=Path(data_dir),
+            generator_src=command_generator_src,
         )
     except OSError as e:
         print(f"Erro crítico ao carregar dados do gerador: {e}")
         return
+
+    print(
+        f"spatial_scope={meta['spatial_scope']} n_locs={meta['n_locs']} "
+        f"rooms={meta['rooms']}"
+    )
 
     with open(output_path, "a", encoding="utf-8") as f:
         for i in range(existentes, num_total):
