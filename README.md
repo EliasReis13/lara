@@ -1,4 +1,4 @@
-# LARA — Ambiente de Simulação Integrada (`simulation`)
+# LARA — Ambiente de Simulação Integrada 
 
 Esta branch reúne o ambiente completo utilizado para **executar, simular e avaliar o LARA** (*Language-to-Action Robotic Architecture*) integrado ao workspace ROS 2 Jazzy do robô **BILL** (`bill_ws`), incluindo simulação física no **Gazebo + Nav2**, simulação leve em modo **Oracle** e os scripts de execução em lote de comandos e coleta de métricas.
 
