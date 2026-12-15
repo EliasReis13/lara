@@ -86,6 +86,7 @@ Este repositorio existe para:
 
 - Camada de execucao reativa de baixo nivel.
 - Responsavel por robustez operacional frente a eventos dinamicos.
+- Exemplos reais de BTs geradas pelo orquestrador (`build_bt_json`): [`docs/behavior_trees/`](docs/behavior_trees/) (incluindo plano simples `BRING`, `ESCORT` e comando composto `BRING + ESCORT`, com JSON e diagramas).
 
 
 
