@@ -1,0 +1,119 @@
+{
+  "command": "Go to the kitchen and bring a cup of water to Gael, then lead Samuel from the sink to the living room",
+  "source_plan": {
+    "plans": [
+      {
+        "intent": "BRING",
+        "source_location": "kitchen",
+        "destination_location": null,
+        "target_person": "Gael",
+        "target_object": "cup of water"
+      },
+      {
+        "intent": "ESCORT",
+        "source_location": "sink",
+        "destination_location": "living room",
+        "target_person": "Samuel",
+        "target_object": null
+      }
+    ]
+  },
+  "behavior_tree": {
+    "type": "SEQUENCE",
+    "children": [
+      {
+        "type": "SEQUENCE",
+        "children": [
+          {
+            "type": "ACTION",
+            "name": "NAVIGATE",
+            "params": {
+              "location": "kitchen"
+            }
+          },
+          {
+            "type": "ACTION",
+            "name": "GRASP",
+            "params": {
+              "object": "cup of water"
+            }
+          },
+          {
+            "type": "ACTION",
+            "name": "VISION_SEARCH",
+            "params": {
+              "target": "Gael"
+            }
+          },
+          {
+            "type": "ACTION",
+            "name": "DELIVER",
+            "params": {
+              "target": "Gael"
+            }
+          }
+        ]
+      },
+      {
+        "type": "SEQUENCE",
+        "children": [
+          {
+            "type": "ACTION",
+            "name": "NAVIGATE",
+            "params": {
+              "location": "sink"
+            }
+          },
+          {
+            "type": "ACTION",
+            "name": "VISION_SEARCH",
+            "params": {
+              "target": "Samuel"
+            }
+          },
+          {
+            "type": "ACTION",
+            "name": "FOLLOW",
+            "params": {
+              "target": "Samuel",
+              "destination": "living room"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "blackboard_snapshot": {
+    "mission": {
+      "plans": [
+        {
+          "intent": "BRING",
+          "source_location": "kitchen",
+          "destination_location": null,
+          "target_person": "Gael",
+          "target_object": "cup of water"
+        },
+        {
+          "intent": "ESCORT",
+          "source_location": "sink",
+          "destination_location": "living room",
+          "target_person": "Samuel",
+          "target_object": null
+        }
+      ]
+    },
+    "params": {
+      "source_location": "kitchen",
+      "destination_location": null,
+      "target_person": "Gael",
+      "target_object": "cup of water"
+    },
+    "intent": "BRING",
+    "kb": {
+      "kb_hit": true,
+      "notes": "stub até integração com KB real",
+      "intent": "BRING"
+    }
+  },
+  "warnings": []
+}

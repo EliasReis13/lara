@@ -1,0 +1,59 @@
+{
+  "command": "Lead Samuel from the sink to the kitchen",
+  "source_plan": {
+    "intent": "ESCORT",
+    "source_location": "sink",
+    "destination_location": "kitchen",
+    "target_person": "Samuel",
+    "target_object": null
+  },
+  "behavior_tree": {
+    "type": "SEQUENCE",
+    "children": [
+      {
+        "type": "ACTION",
+        "name": "NAVIGATE",
+        "params": {
+          "location": "sink"
+        }
+      },
+      {
+        "type": "ACTION",
+        "name": "VISION_SEARCH",
+        "params": {
+          "target": "Samuel"
+        }
+      },
+      {
+        "type": "ACTION",
+        "name": "FOLLOW",
+        "params": {
+          "target": "Samuel",
+          "destination": "kitchen"
+        }
+      }
+    ]
+  },
+  "blackboard_snapshot": {
+    "mission": {
+      "intent": "ESCORT",
+      "source_location": "sink",
+      "destination_location": "kitchen",
+      "target_person": "Samuel",
+      "target_object": null
+    },
+    "params": {
+      "source_location": "sink",
+      "destination_location": "kitchen",
+      "target_person": "Samuel",
+      "target_object": null
+    },
+    "intent": "ESCORT",
+    "kb": {
+      "kb_hit": true,
+      "notes": "stub até integração com KB real",
+      "intent": "ESCORT"
+    }
+  },
+  "warnings": []
+}

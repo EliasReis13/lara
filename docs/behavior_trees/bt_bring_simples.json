@@ -1,0 +1,58 @@
+{
+  "command": "Bring a coke from the kitchen to the living room",
+  "source_plan": {
+    "intent": "BRING",
+    "source_location": "kitchen",
+    "destination_location": "living room",
+    "target_person": null,
+    "target_object": "coke"
+  },
+  "behavior_tree": {
+    "type": "SEQUENCE",
+    "children": [
+      {
+        "type": "ACTION",
+        "name": "NAVIGATE",
+        "params": {
+          "location": "kitchen"
+        }
+      },
+      {
+        "type": "ACTION",
+        "name": "GRASP",
+        "params": {
+          "object": "coke"
+        }
+      },
+      {
+        "type": "ACTION",
+        "name": "NAVIGATE",
+        "params": {
+          "location": "living room"
+        }
+      }
+    ]
+  },
+  "blackboard_snapshot": {
+    "mission": {
+      "intent": "BRING",
+      "source_location": "kitchen",
+      "destination_location": "living room",
+      "target_person": null,
+      "target_object": "coke"
+    },
+    "params": {
+      "source_location": "kitchen",
+      "destination_location": "living room",
+      "target_person": null,
+      "target_object": "coke"
+    },
+    "intent": "BRING",
+    "kb": {
+      "kb_hit": true,
+      "notes": "stub até integração com KB real",
+      "intent": "BRING"
+    }
+  },
+  "warnings": []
+}
