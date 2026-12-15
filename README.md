@@ -219,6 +219,60 @@ Behavior Trees executam a acao no robo com robustez a eventos de runtime.
 
 `evaluator_node` compara saida prevista com referencia, registra latencia e salva resultados em `outputs/`.
 
+## Exemplos de Behavior Trees geradas
+
+Apos a aprovacao do plano JSON no *Validation Gate* (`yasmin_orchestrator_node.py`), a funcao `build_bt_json` em [`src/lara_nlp/lara_nlp/orchestration.py`](src/lara_nlp/lara_nlp/orchestration.py) gera deterministicamente a *Behavior Tree* (BT) publicada em `/plano_execucao_fisica` e instanciada com `py_trees` pelo executor [`src/lara_nlp/lara_nlp/core/agente_bt.py`](src/lara_nlp/lara_nlp/core/agente_bt.py).
+
+Todos os payloads completos e diagramas tambem estao organizados em [`docs/behavior_trees/`](docs/behavior_trees/).
+
+### Exemplo 1 — Comando simples (`BRING`)
+
+**Comando:** *"Bring a coke from the kitchen to the living room"* ([JSON completo](docs/behavior_trees/bt_bring_simples.json))
+
+![Behavior Tree para comando simples BRING](docs/behavior_trees/bt_bring_simples.png)
+
+```json
+{
+  "type": "SEQUENCE",
+  "children": [
+    { "type": "ACTION", "name": "NAVIGATE", "params": { "location": "kitchen" } },
+    { "type": "ACTION", "name": "GRASP", "params": { "object": "coke" } },
+    { "type": "ACTION", "name": "NAVIGATE", "params": { "location": "living room" } }
+  ]
+}
+```
+
+### Exemplo 2 — Comando composto (`BRING` + `ESCORT`)
+
+**Comando:** *"Go to the kitchen and bring a cup of water to Gael, then lead Samuel from the sink to the living room"* ([JSON completo](docs/behavior_trees/bt_composto_bring_escort.json))
+
+![Behavior Tree para comando composto BRING + ESCORT](docs/behavior_trees/bt_composto_bring_escort.png)
+
+```json
+{
+  "type": "SEQUENCE",
+  "children": [
+    {
+      "type": "SEQUENCE",
+      "children": [
+        { "type": "ACTION", "name": "NAVIGATE", "params": { "location": "kitchen" } },
+        { "type": "ACTION", "name": "GRASP", "params": { "object": "cup of water" } },
+        { "type": "ACTION", "name": "VISION_SEARCH", "params": { "target": "Gael" } },
+        { "type": "ACTION", "name": "DELIVER", "params": { "target": "Gael" } }
+      ]
+    },
+    {
+      "type": "SEQUENCE",
+      "children": [
+        { "type": "ACTION", "name": "NAVIGATE", "params": { "location": "sink" } },
+        { "type": "ACTION", "name": "VISION_SEARCH", "params": { "target": "Samuel" } },
+        { "type": "ACTION", "name": "FOLLOW", "params": { "target": "Samuel", "destination": "living room" } }
+      ]
+    }
+  ]
+}
+```
+
 ## Modulo de contexto de competicao (`robocup_competition_context.py`)
 
 Arquivo: `[src/lara_nlp/robocup_competition_context.py](src/lara_nlp/robocup_competition_context.py)`
