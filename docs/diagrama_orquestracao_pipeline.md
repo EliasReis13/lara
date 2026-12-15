@@ -79,6 +79,10 @@ flowchart TD
 }
 ```
 
+## Exemplos de Behavior Trees geradas
+
+Os arquivos JSON completos e os diagramas das *Behavior Trees* geradas pelo orquestrador (`build_bt_json`) estão disponíveis em [`docs/behavior_trees/`](behavior_trees/README.md) (`bt_bring_simples.json`, `bt_escort_simples.json` e `bt_composto_bring_escort.json`).
+
 ## Mapeamento trace
 
 | Estágio visual | `/pipeline/trace` |
