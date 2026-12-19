@@ -390,3 +390,10 @@ python3 src/lara_nlp/gui_lara.py
 - Diagrama de orquestração e mapeamento `/pipeline/trace`: [`docs/diagrama_orquestracao_pipeline.md`](docs/diagrama_orquestracao_pipeline.md)
 - Dados, *datasets* e vocabulário GPSR: [`src/lara_nlp/data/README.md`](src/lara_nlp/data/README.md)
 - Canvas interativo de visualização de resultados: [`canvas/README.md`](canvas/README.md)
+
+---
+
+## Licença
+
+Este projeto é distribuído sob a licença **Apache License 2.0**. Consulte o arquivo [`LICENSE`](LICENSE) para mais detalhes.
+
